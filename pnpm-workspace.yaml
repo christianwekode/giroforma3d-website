@@ -1,0 +1,6 @@
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+# magic-string 1.x solo carga con Node 20.19 o superior, y el proyecto funciona desde la 20.9.
+overrides:
+  "@tailwindcss/node>magic-string": ^0.30.21

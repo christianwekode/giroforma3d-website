@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { Article } from "@/components/site/article";
+import { SITE } from "@/lib/site";
+
+export const metadata: Metadata = { title: "Privacidad", robots: { index: false } };
+
+// Texto provisional: faltan los datos del titular y la revisión de un profesional.
+export default function PrivacyPage() {
+  return (
+    <Article title="Privacidad">
+      <h2 className="type-h3">Quién trata tus datos</h2>
+      <p>Responsable: pendiente de completar.</p>
+      <h2 className="type-h3">Qué datos recogemos</h2>
+      <p>
+        Los que escribes en los formularios (nombre, correo, teléfono si lo dejas, y tu mensaje) y el archivo 3D que
+        adjuntas. Mientras calculas el precio, el archivo no sale de tu navegador: solo se envía si mandas la solicitud.
+      </p>
+      <h2 className="type-h3">Para qué los usamos</h2>
+      <p>Para responderte, preparar tu presupuesto y fabricar la pieza si la confirmas.</p>
+      <h2 className="type-h3">Con quién los compartimos</h2>
+      <p>Solo con los proveedores que alojan la web y entregan el correo.</p>
+      <h2 className="type-h3">Tus derechos</h2>
+      <p>
+        Puedes pedir que te enseñemos, corrijamos o borremos tus datos escribiendo a{" "}
+        <a href={`mailto:${SITE.email}`}>{SITE.email}</a>. También puedes reclamar ante la Agencia Española de Protección
+        de Datos.
+      </p>
+    </Article>
+  );
+}
