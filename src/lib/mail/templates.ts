@@ -1,6 +1,6 @@
 import { formatBytes } from "../files";
 import { formatDays, formatDuration, formatEuros, formatGrams, formatSize, formatVolume } from "../format";
-import { FINISHES, colorOf, describeOptions, pieces } from "../options";
+import { FINISHES, colorOf, describeOptions, describeQuantity, unitOf } from "../options";
 import type { Config } from "../pricing/config";
 import type { Quote } from "../pricing/quote";
 import type { ContactRequest, QuoteRequest } from "../requests/schema";
@@ -16,6 +16,8 @@ interface Section {
 export function quoteMail(request: QuoteRequest, file: Attachment, quote: Quote | null, config: Config): Mail {
   const { options, model, estimate } = request;
   const { material, color, finish, infill, quantity } = options;
+  const amount = describeQuantity(quantity, model.pieces);
+  const unit = unitOf(model.pieces);
   const price = quote ? formatEuros(quote.total) : "precio a consultar";
   const sections: Section[] = [
     {
@@ -30,7 +32,7 @@ export function quoteMail(request: QuoteRequest, file: Attachment, quote: Quote 
     {
       title: "Pedido",
       rows: [
-        ["Cantidad", pieces(quantity)],
+        ["Cantidad", amount],
         ["Material", material],
         ["Color", colorOf(color).name],
         ["Acabado", `${FINISHES[finish].name}, capas de ${formatMillimeters(FINISHES[finish].print.layerHeight)}`],
@@ -42,7 +44,8 @@ export function quoteMail(request: QuoteRequest, file: Attachment, quote: Quote 
       rows: [
         ["Nombre", file.filename],
         ["Tamaño", formatBytes(file.content.byteLength)],
-        ["Medidas", formatSize(model.size)],
+        ["Piezas", String(model.pieces)],
+        [model.pieces > 1 ? "Pieza más grande" : "Medidas", formatSize(model.size)],
         ["Volumen", formatVolume(model.volume)],
       ],
     },
@@ -51,9 +54,9 @@ export function quoteMail(request: QuoteRequest, file: Attachment, quote: Quote 
       rows:
         estimate && quote
           ? [
-              ["Peso por pieza", formatGrams(estimate.grams)],
-              ["Soportes por pieza", estimate.supportGrams >= 0.1 ? formatGrams(estimate.supportGrams) : "No necesita"],
-              ["Tiempo por pieza", formatDuration(estimate.seconds)],
+              [`Peso por ${unit}`, formatGrams(estimate.grams)],
+              [`Soportes por ${unit}`, estimate.supportGrams >= 0.1 ? formatGrams(estimate.supportGrams) : "No necesita"],
+              [`Tiempo por ${unit}`, formatDuration(estimate.seconds)],
               ["Peso total", formatGrams(quote.grams)],
               ["Tiempo total", formatDuration(quote.seconds)],
               ["Plazo", formatDays(quote.deliveryDays)],
@@ -62,7 +65,7 @@ export function quoteMail(request: QuoteRequest, file: Attachment, quote: Quote 
       text:
         estimate && quote
           ? undefined
-          : "La calculadora no ha podido estimar esta pieza (no cabe en la impresora o el modelo da error). Hay que revisarla a mano.",
+          : "La calculadora no ha podido estimar este archivo (alguna pieza no cabe en la impresora o el modelo da error). Hay que revisarlo a mano.",
     },
   ];
   if (quote) {
@@ -74,7 +77,7 @@ export function quoteMail(request: QuoteRequest, file: Attachment, quote: Quote 
         ["Preparación", formatEuros(quote.setup)],
         ...(quote.minimumExtra ? [["Hasta el pedido mínimo", formatEuros(quote.minimumExtra)] as Row] : []),
         ["Total", formatEuros(quote.total)],
-        ["Por pieza", formatEuros(quote.perPiece)],
+        [`Por ${unit}`, formatEuros(quote.perUnit)],
         [
           "Tarifas aplicadas",
           `${material} ${formatEuros(config.materiales[material].precioKg)}/kg, ${formatEuros(config.precioHora)}/h, margen ${config.margenPorcentaje.toLocaleString("es-ES")} %`,
@@ -83,10 +86,10 @@ export function quoteMail(request: QuoteRequest, file: Attachment, quote: Quote 
     });
   }
   return {
-    subject: `Presupuesto: ${pieces(quantity)} de ${file.filename}, ${price}`,
+    subject: `Presupuesto: ${file.filename}, ${amount}, ${price}`,
     replyTo: { name: request.name, address: request.email },
     attachments: [file],
-    ...render("Nueva solicitud de presupuesto", `${describeOptions(options)}. ${pieces(quantity)}, ${price}.`, sections),
+    ...render("Nueva solicitud de presupuesto", `${describeOptions(options)}. ${amount}, ${price}.`, sections),
   };
 }
 

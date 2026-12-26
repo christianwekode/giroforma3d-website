@@ -1,33 +1,32 @@
 import { formatOf } from "../files";
 import type { Triangles } from "../slicer/types";
-import { measure, type ModelInfo } from "./measure";
+import { boundsOf } from "./measure";
 import { parseObj } from "./obj";
+import { splitPieces } from "./pieces";
 import { parseStep } from "./step";
 import { parseStl } from "./stl";
 import { parse3mf } from "./threemf";
 
-/** Lee el archivo según su extensión. Lanza un error si no contiene un modelo que se pueda imprimir. */
-export async function readModel(
-  name: string,
-  buffer: ArrayBuffer,
-  stepWasmUrl?: string,
-): Promise<{ triangles: Triangles; info: ModelInfo }> {
-  const triangles = dropBroken(await parse(name, buffer, stepWasmUrl));
-  const info = measure(triangles);
-  if (triangles.length < 4 * 9 || info.size.some((mm) => mm <= 0)) throw new Error("El modelo no tiene volumen");
-  return { triangles, info };
+/** Lee las piezas del archivo según su extensión. Lanza un error si no hay ninguna que se pueda imprimir. */
+export async function readPieces(name: string, buffer: ArrayBuffer, stepWasmUrl?: string): Promise<Triangles[]> {
+  const objects = await parse(name, buffer, stepWasmUrl);
+  const pieces = objects
+    .flatMap((object) => splitPieces(dropBroken(object)))
+    .filter((piece) => piece.length >= 4 * 9 && boundsOf(piece).size.every((mm) => mm > 0));
+  if (!pieces.length) throw new Error("El modelo no tiene volumen");
+  return pieces;
 }
 
-function parse(name: string, buffer: ArrayBuffer, stepWasmUrl?: string): Triangles | Promise<Triangles> {
+async function parse(name: string, buffer: ArrayBuffer, stepWasmUrl?: string): Promise<Triangles[]> {
   switch (formatOf(name)) {
     case "stl":
-      return parseStl(buffer);
+      return [parseStl(buffer)];
     case "obj":
-      return parseObj(buffer);
+      return [parseObj(buffer)];
     case "3mf":
       return parse3mf(buffer);
     case "step":
-      return parseStep(buffer, stepWasmUrl);
+      return [await parseStep(buffer, stepWasmUrl)];
     default:
       throw new Error("Formato no admitido");
   }

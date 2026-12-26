@@ -1,5 +1,5 @@
-import { hatch, SCALE, type Paths } from "./geometry";
-import { lineSpacing, type Layer } from "./layers";
+import { area, hatch, SCALE, type Paths } from "./geometry";
+import { lineSpacing, perimeter, type Layer } from "./layers";
 import { lineSeconds, loopMotion } from "./motion";
 import type { MaterialProfile, PrinterProfile, PrintProfile, SliceEstimate } from "./types";
 
@@ -9,6 +9,25 @@ const SUPPORT_LINE = 12;
 /** Salto típico, sin retraer, entre dos paredes vecinas o dos zonas de relleno. */
 const SHORT_TRAVEL = 2;
 const CENTIMETERS = 1000;
+/**
+ * Velocidad media real del relleno giroide, en mm/s, según la densidad: son ondas, y cuanto
+ * más cerradas, más frena en cada curva. Medida en el G-code de Bambu Studio.
+ */
+const GYROID_SPEEDS = [
+  [0.05, 120],
+  [0.1, 97],
+  [0.15, 76],
+  [0.2, 58],
+  [0.25, 58],
+  [0.3, 53],
+  [0.4, 50],
+  [0.5, 46],
+  [0.55, 40],
+  [0.6, 35.5],
+  [0.65, 34],
+  [0.8, 31],
+  [0.95, 30],
+];
 
 interface Segment {
   from: number;
@@ -16,7 +35,7 @@ interface Segment {
   linked: boolean;
 }
 
-/** Simula la impresión de las capas y devuelve cuánto tarda y cuánto pesa una pieza. */
+/** Simula la impresión de las capas y devuelve cuánto tarda y cuánto pesa la tanda. */
 export function estimate(
   layers: Layer[],
   infill: number,
@@ -36,8 +55,8 @@ export function estimate(
     const spacing = lineSpacing(printer.lineWidth, h);
     const limit = (speed: number, width: number, firstSpeed: number) =>
       Math.min(first ? firstSpeed : speed, material.maxFlow / (width * h));
-    const acceleration = first ? printer.firstLayerAcceleration : printer.acceleration;
-    const wallAcceleration = first ? printer.firstLayerAcceleration : printer.outerWallAcceleration;
+    const acceleration = first ? printer.firstLayerAcceleration : print.acceleration;
+    const wallAcceleration = first ? printer.firstLayerAcceleration : print.outerWallAcceleration;
     let layerSeconds = 0;
     let travelSeconds = 0;
 
@@ -115,6 +134,13 @@ export function estimate(
     }
     if (density >= SOLID_FROM) {
       fill(layer.sparse, spacing, diagonal, solidSpeed);
+    } else if (density > 0 && print.infillPattern === "gyroid") {
+      // Las ondas se juntan un poco al apretarse, y sus extremos se unen siguiendo la pared.
+      const waves = ((area(layer.sparse) * density) / spacing) * (1.02 - 0.12 * density);
+      const length = waves + 0.25 * perimeter(layer.sparse);
+      layerSeconds += length / Math.min(gyroidSpeed(density), solidSpeed);
+      volume += length * spacing * h;
+      for (let i = 0; i < layer.sparse.length; i++) travel(SHORT_TRAVEL);
     } else if (density > 0) {
       const speed = limit(print.speeds.sparseInfill, spacing, printer.firstLayerInfillSpeed);
       const step = (2 * spacing) / density;
@@ -145,4 +171,21 @@ export function estimate(
     supportGrams: supportVolume * toGrams,
     layers: layers.length,
   };
+}
+
+function gyroidSpeed(density: number): number {
+  const next = GYROID_SPEEDS.findIndex(([from]) => from >= density);
+  if (next <= 0) return GYROID_SPEEDS.at(next)![1];
+  const [[from, fast], [to, slow]] = [GYROID_SPEEDS[next - 1], GYROID_SPEEDS[next]];
+  return fast + ((slow - fast) * (density - from)) / (to - from);
+}
+
+/** Suma varias tandas. */
+export function addUp(estimates: SliceEstimate[]): SliceEstimate {
+  return estimates.reduce((sum, one) => ({
+    seconds: sum.seconds + one.seconds,
+    grams: sum.grams + one.grams,
+    supportGrams: sum.supportGrams + one.supportGrams,
+    layers: sum.layers + one.layers,
+  }));
 }

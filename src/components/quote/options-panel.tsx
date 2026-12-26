@@ -9,16 +9,19 @@ import {
   MATERIAL_IDS,
   MAX_QUANTITY,
   colorOf,
+  unitName,
   type PrintOptions,
 } from "@/lib/options";
 import { CustomInfillIcon, InfillPattern } from "./infill-pattern";
 
 interface OptionsPanelProps {
+  /** Piezas que trae el archivo. */
+  pieces: number;
   options: PrintOptions;
   onChange: (change: Partial<PrintOptions>) => void;
 }
 
-export function OptionsPanel({ options, onChange }: OptionsPanelProps) {
+export function OptionsPanel({ pieces, options, onChange }: OptionsPanelProps) {
   return (
     <div className="flex flex-col gap-8">
       <Group title="Material">
@@ -63,7 +66,7 @@ export function OptionsPanel({ options, onChange }: OptionsPanelProps) {
         <InfillOptions value={options.infill} onChange={(infill) => onChange({ infill })} />
       </Group>
 
-      <Quantity value={options.quantity} onChange={(quantity) => onChange({ quantity })} />
+      <Quantity pieces={pieces} value={options.quantity} onChange={(quantity) => onChange({ quantity })} />
     </div>
   );
 }
@@ -213,19 +216,26 @@ function CustomInfill({ active, value, onActivate, onChange }: CustomInfillProps
   );
 }
 
-function Quantity({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+interface QuantityProps {
+  pieces: number;
+  value: number;
+  onChange: (value: number) => void;
+}
+
+function Quantity({ pieces, value, onChange }: QuantityProps) {
+  const unit = unitName(pieces, 1);
   const button =
     "flex size-12 shrink-0 items-center justify-center rounded-12 bg-surface-strong transition-colors hover:bg-hover disabled:text-line-strong disabled:hover:bg-surface-strong";
   return (
     <div role="group" aria-label="Cantidad" className="flex flex-col gap-3.5">
       <span className="type-h5">Cantidad</span>
       <div className="flex h-16 items-center gap-2 rounded-16 border border-field p-[7px] focus-within:border-inverse-strong">
-        <button type="button" aria-label="Quitar una pieza" disabled={value <= 1} onClick={() => onChange(value - 1)} className={button}>
+        <button type="button" aria-label={`Quitar ${pieces > 1 ? "un" : "una"} ${unit}`} disabled={value <= 1} onClick={() => onChange(value - 1)} className={button}>
           <MinusIcon />
         </button>
         <label className="flex flex-1 cursor-text items-baseline justify-center gap-1.5 py-2.5">
           <NumberInput
-            label="Número de piezas"
+            label={`Número de ${unitName(pieces, 2)}`}
             value={value}
             min={1}
             max={MAX_QUANTITY}
@@ -233,12 +243,12 @@ function Quantity({ value, onChange }: { value: number; onChange: (value: number
             className="type-h5 [field-sizing:content] min-w-4 text-center"
           />
           <span aria-hidden className="type-body text-muted">
-            {value === 1 ? "pieza" : "piezas"}
+            {unitName(pieces, value)}
           </span>
         </label>
         <button
           type="button"
-          aria-label="Añadir una pieza"
+          aria-label={`Añadir ${pieces > 1 ? "un" : "una"} ${unit}`}
           disabled={value >= MAX_QUANTITY}
           onClick={() => onChange(value + 1)}
           className={button}

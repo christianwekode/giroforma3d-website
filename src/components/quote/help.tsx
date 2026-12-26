@@ -2,8 +2,8 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 
 const TIPS = [
   {
-    title: "Un objeto por archivo",
-    text: "Si tienes varias piezas, súbelas por separado. El cálculo será más preciso.",
+    title: "Varias piezas a la vez",
+    text: "Si van en el mismo material y color, pueden ir en un solo archivo. Si no, súbelas por separado.",
   },
   {
     title: "Comprueba las medidas",

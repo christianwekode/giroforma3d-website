@@ -7,7 +7,7 @@ import { showToast } from "@/components/ui/toast";
 import { useModel, type OpenModel } from "@/lib/calculator/use-model";
 import { ACCEPT, formatBytes } from "@/lib/files";
 import { formatDuration, formatGrams, formatSize, formatVolume } from "@/lib/format";
-import { DEFAULT_OPTIONS, colorOf, type PrintOptions } from "@/lib/options";
+import { DEFAULT_OPTIONS, colorOf, unitOf, type PrintOptions } from "@/lib/options";
 import type { Pricing } from "@/lib/pricing/config";
 import { calculateQuote } from "@/lib/pricing/quote";
 import type { SliceEstimate } from "@/lib/slicer/types";
@@ -110,8 +110,10 @@ function Configurator(props: ConfiguratorProps) {
   const priceBox = useRef<HTMLElement>(null);
   const boxBelow = useIsBelow(priceBox);
 
+  const { pieces } = model.info;
+  const unit = unitOf(pieces);
   const problem = !model.fits
-    ? `La pieza no cabe entera en nuestra impresora (${formatSize(pricing.buildVolume)}). Envíanos la solicitud y te decimos si se puede hacer en partes y cuánto costaría.`
+    ? `${pieces > 1 ? "Una de las piezas" : "La pieza"} no cabe entera en nuestra impresora (${formatSize(pricing.buildVolume)}). Envíanos la solicitud y te decimos si se puede hacer en partes y cuánto costaría.`
     : failed
       ? "No hemos podido calcular este modelo. Envíanos la solicitud y lo revisamos a mano."
       : undefined;
@@ -126,9 +128,9 @@ function Configurator(props: ConfiguratorProps) {
             className={`relative h-[380px] overflow-hidden rounded-56 bg-linear-to-b from-[#ededed] to-[#e9e9e9] tablet:h-[600px] desktop:h-auto desktop:min-h-[781px] desktop:flex-1 ${dragging ? "outline-2 -outline-offset-2 outline-inverse-strong" : ""}`}
           >
             <Viewer
-              triangles={model.triangles}
+              beds={model.beds}
               color={colorOf(options.color).hex}
-              bed={[pricing.buildVolume[0], pricing.buildVolume[1]]}
+              bedSize={[pricing.buildVolume[0], pricing.buildVolume[1]]}
               label={model.file.name}
             />
             <div className="absolute top-6 left-6 flex max-w-[calc(100%-48px)] items-center gap-3 rounded-full bg-white py-3 pr-5 pl-4">
@@ -141,21 +143,28 @@ function Configurator(props: ConfiguratorProps) {
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 tablet:grid-cols-4 tablet:gap-6">
-            <Spec label="Medidas" value={formatSize(model.info.size)} />
+            <Spec label={pieces > 1 ? "Pieza más grande" : "Medidas"} value={formatSize(model.info.size)} />
             <Spec label="Volumen" value={formatVolume(model.info.volume)} />
-            <Spec label="Peso por pieza" value={quote ? formatGrams(estimate!.grams) : "-"} />
-            <Spec label="Tiempo por pieza" value={quote ? formatDuration(estimate!.seconds) : "-"} />
+            <Spec label={`Peso por ${unit}`} value={quote ? formatGrams(estimate!.grams) : "-"} />
+            <Spec label={`Tiempo por ${unit}`} value={quote ? formatDuration(estimate!.seconds) : "-"} />
           </dl>
+          {pieces > 1 && (
+            <p className="type-body text-muted">
+              El archivo trae {pieces} piezas y las hemos colocado juntas
+              {model.beds.length > 1 ? `, en ${model.beds.length} tandas de impresión` : ""}. Todas llevan el mismo
+              material y color; si quieres otra cosa, dínoslo en los comentarios.
+            </p>
+          )}
           {tiny && (
             <p role="status" className="type-body text-error-text">
               La pieza mide muy poco. Comprueba que has exportado el archivo en milímetros.
             </p>
           )}
         </div>
-        <OptionsPanel options={options} onChange={onChange} />
+        <OptionsPanel pieces={pieces} options={options} onChange={onChange} />
       </div>
 
-      <PriceBox ref={priceBox} fileName={model.file.name} options={options} quote={quote} problem={problem} progress={progress}>
+      <PriceBox ref={priceBox} fileName={model.file.name} pieces={pieces} options={options} quote={quote} problem={problem} progress={progress}>
         <RequestForm model={model} options={options} finalEstimate={finalEstimate} onSent={onSent} />
       </PriceBox>
       <PriceBar visible={boxBelow} quote={quote} problem={problem} />

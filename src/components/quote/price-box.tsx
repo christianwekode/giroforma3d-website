@@ -1,11 +1,13 @@
 import type { ReactNode, Ref } from "react";
 import { formatDays, formatDuration, formatEuros, formatGrams } from "@/lib/format";
-import { describeOptions, pieces, type PrintOptions } from "@/lib/options";
+import { describeOptions, describeQuantity, unitOf, type PrintOptions } from "@/lib/options";
 import type { Quote } from "@/lib/pricing/quote";
 
 interface PriceBoxProps {
   ref: Ref<HTMLElement>;
   fileName: string;
+  /** Piezas que trae el archivo. */
+  pieces: number;
   options: PrintOptions;
   quote?: Quote;
   /** Por qué no hay precio automático. */
@@ -15,11 +17,11 @@ interface PriceBoxProps {
   children: ReactNode;
 }
 
-export function PriceBox({ ref, fileName, options, quote, problem, progress, children }: PriceBoxProps) {
+export function PriceBox({ ref, fileName, pieces, options, quote, problem, progress, children }: PriceBoxProps) {
   const summary = (
     <>
       <p className="type-label break-words">
-        {fileName}, {pieces(options.quantity)}
+        {fileName}, {describeQuantity(options.quantity, pieces)}
       </p>
       <p className="type-body text-muted">{describeOptions(options)}</p>
     </>
@@ -34,7 +36,7 @@ export function PriceBox({ ref, fileName, options, quote, problem, progress, chi
     >
       <div className="flex flex-col gap-6 desktop:flex-row desktop:items-center desktop:gap-15">
         <div aria-live="polite" className="shrink-0 border-line max-desktop:border-b max-desktop:pb-6 desktop:min-w-[238px] desktop:border-r desktop:py-1 desktop:pr-8">
-          <Price quote={quote} problem={problem} progress={progress} />
+          <Price pieces={pieces} quote={quote} problem={problem} progress={progress} />
         </div>
         {quote ? <Breakdown quote={quote} options={options} /> : <p className="type-body flex-1 text-muted">{problem}</p>}
         <div className="hidden w-[340px] shrink-0 flex-col gap-1 desktop:flex">{summary}</div>
@@ -54,7 +56,7 @@ export function PriceBox({ ref, fileName, options, quote, problem, progress, chi
   );
 }
 
-function Price({ quote, problem, progress }: Pick<PriceBoxProps, "quote" | "problem" | "progress">) {
+function Price({ pieces, quote, problem, progress }: Pick<PriceBoxProps, "pieces" | "quote" | "problem" | "progress">) {
   if (problem) {
     return (
       <>
@@ -73,7 +75,7 @@ function Price({ quote, problem, progress }: Pick<PriceBoxProps, "quote" | "prob
             style={{ width: `${Math.round((progress ?? 0) * 100)}%` }}
           />
         </div>
-        <p className="type-body text-muted">Laminando tu pieza</p>
+        <p className="type-body text-muted">{pieces > 1 ? "Laminando tus piezas" : "Laminando tu pieza"}</p>
       </>
     );
   }
@@ -82,7 +84,7 @@ function Price({ quote, problem, progress }: Pick<PriceBoxProps, "quote" | "prob
       <p className="type-body text-muted">Precio aproximado</p>
       <div className="flex items-baseline justify-between gap-4 desktop:flex-col desktop:gap-0">
         <p className="type-h1 whitespace-nowrap">{formatEuros(quote.total)}</p>
-        <p className="type-body whitespace-nowrap text-muted">{formatEuros(quote.perPiece)} por pieza</p>
+        <p className="type-body whitespace-nowrap text-muted">{formatEuros(quote.perUnit)} por {unitOf(pieces)}</p>
       </div>
     </div>
   );

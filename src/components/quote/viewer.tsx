@@ -6,25 +6,25 @@ import type { Triangles } from "@/lib/slicer/types";
 import { ModelScene } from "./model-scene";
 
 interface ViewerProps {
-  triangles: Triangles;
+  beds: Triangles[];
   color: string;
-  bed: [number, number];
+  bedSize: [number, number];
   label: string;
 }
 
 const ZOOM_STEP = 1.25;
 const KEY_ANGLE = Math.PI / 12;
 
-export default function Viewer({ triangles, color, bed, label }: ViewerProps) {
+export default function Viewer({ beds, color, bedSize, label }: ViewerProps) {
   const container = useRef<HTMLDivElement>(null);
   const scene = useRef<ModelScene | null>(null);
   const firstColor = useRef(color);
   const [failed, setFailed] = useState(false);
-  const [width, depth] = bed;
+  const [width, depth] = bedSize;
 
   useEffect(() => {
     try {
-      scene.current = new ModelScene(container.current!, triangles, firstColor.current, [width, depth]);
+      scene.current = new ModelScene(container.current!, beds, firstColor.current, [width, depth]);
     } catch (error) {
       console.warn("No se ha podido abrir el visor 3D:", error);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- solo se sabe si hay WebGL al intentar usarlo
@@ -34,7 +34,7 @@ export default function Viewer({ triangles, color, bed, label }: ViewerProps) {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [triangles, width, depth]);
+  }, [beds, width, depth]);
 
   useEffect(() => {
     firstColor.current = color;
@@ -81,7 +81,7 @@ export default function Viewer({ triangles, color, bed, label }: ViewerProps) {
         <ViewerButton label="Acercar" onClick={() => scene.current?.zoom(ZOOM_STEP)}>
           <PlusIcon />
         </ViewerButton>
-        <ViewerButton label="Ver la pieza entera" onClick={() => scene.current?.fit()}>
+        <ViewerButton label="Ver todo" onClick={() => scene.current?.fit()}>
           <FitIcon />
         </ViewerButton>
       </div>

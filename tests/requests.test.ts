@@ -13,7 +13,7 @@ const data: QuoteRequest = {
   phone: "",
   comments: "Para un acuario",
   options: { material: "PETG", color: "verde", finish: "rapido", infill: 35, quantity: 3 } as QuoteRequest["options"],
-  model: { size: [80, 80, 80], volume: 268_000 },
+  model: { size: [80, 80, 80], volume: 268_000, pieces: 1 },
   estimate: { grams: 126, supportGrams: 0, seconds: 10_380 },
 };
 

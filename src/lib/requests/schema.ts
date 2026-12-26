@@ -22,9 +22,13 @@ export const quoteRequestSchema = z.object({
     infill: z.number().int().min(0).max(100),
     quantity: z.number().int().min(1).max(MAX_QUANTITY),
   }),
-  /** Medidas en mm y volumen en mm³. */
-  model: z.object({ size: z.tuple([measure, measure, measure]), volume: measure }),
-  /** Por pieza. Falta si no se ha podido calcular. */
+  /** Medidas de la pieza más grande en mm, volumen en mm³ y cuántas piezas trae el archivo. */
+  model: z.object({
+    size: z.tuple([measure, measure, measure]),
+    volume: measure,
+    pieces: z.number().int().min(1).max(1e6),
+  }),
+  /** Por pieza o por juego. Falta si no se ha podido calcular. */
   estimate: z.object({ grams: measure, supportGrams: measure, seconds: measure }).nullable(),
 });
 

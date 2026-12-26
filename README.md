@@ -27,7 +27,9 @@ total = gramos × precio del material + horas × precio por hora + preparación
 
 El margen se aplica a los tres sumandos y, si el total no llega al pedido mínimo, se cobra el mínimo. La preparación se cobra una vez por pedido. Al enviar la solicitud, el servidor repite la cuenta con sus propias tarifas.
 
-El laminado imita a una Bambu Lab A1 mini con boquilla de 0,4 mm. Si tu máquina tarda más o menos, cambia `FACTOR_TIEMPO`. Las piezas que no caben en la impresora no llevan precio: salen como "A consultar" y se pueden solicitar igual.
+Si el archivo trae varias piezas (varias bandejas, un conjunto montado o un STL con cosas sueltas), se separan, se apoyan en la base y se colocan juntas. Si no caben en una tanda, se reparten en varias y se suman. El precio es el de todo el archivo, que en la web se llama "juego".
+
+El laminado imita a una Bambu Lab P2S con boquilla de 0,4 mm y los perfiles de Bambu Studio 0,24 mm Standard (Rápido), 0,20 mm Standard (Estándar) y 0,12 mm High Quality (Fino). En 86 comparaciones con Bambu Studio se desvía de media un 5 % en tiempo y un 2 % en peso. Si tu máquina tarda más o menos, cambia `FACTOR_TIEMPO`. Las piezas que no caben en la impresora no llevan precio: salen como "A consultar" y se pueden solicitar igual.
 
 ## Cambiar los precios
 
@@ -67,13 +69,12 @@ Sirve para cambiar los precios sin volver a desplegar. Global Config es el nombr
     "preparacion": 3,
     "pedidoMinimo": 10,
     "margenPorcentaje": 0,
-    "plazo": { "diasBase": 1, "horasPorDia": 10 },
-    "impresora": { "volumenMm": [180, 180, 180], "factorTiempo": 1, "soportes": true }
+    "plazo": { "diasBase": 1, "horasPorDia": 10 }
   }
 }
 ```
 
-Los demás campos están en `DEFAULT_CONFIG`, en `src/lib/pricing/config.ts`. Un valor mal escrito se ignora y queda anotado en los registros del servidor. Los precios se leen al abrir la calculadora.
+Los demás campos, como las medidas de la impresora (`impresora.volumenMm`), están en `DEFAULT_CONFIG`, en `src/lib/pricing/config.ts`. Un valor mal escrito se ignora y queda anotado en los registros del servidor. Los precios se leen al abrir la calculadora.
 
 ## Correo
 
@@ -99,6 +100,6 @@ El límite es de 5 MB y está en `src/lib/files.ts`. Vercel no acepta peticiones
 | Fotos | `src/assets/` |
 | Textos legales | `src/app/(legal)/` |
 | Contenido del correo | `src/lib/mail/templates.ts` |
-| Lectura de archivos 3D | `src/lib/mesh/` |
+| Lectura de archivos 3D y colocación de las piezas | `src/lib/mesh/` |
 | Laminado | `src/lib/slicer/` |
 | Calculadora | `src/components/quote/` |

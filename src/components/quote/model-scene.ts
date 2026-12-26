@@ -1,6 +1,7 @@
 import {
   AmbientLight,
   BufferAttribute,
+  Box3,
   BufferGeometry,
   Color,
   DirectionalLight,
@@ -21,6 +22,8 @@ import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Triangles } from "@/lib/slicer/types";
 
 const GRID_CELL = 10;
+/** Separación entre las bases cuando hay que imprimir en varias tandas, en mm. */
+const BED_GAP = 20;
 const START = new Vector3(-0.75, -1, 0.62).normalize();
 /** Aire alrededor de la pieza, para que no quede debajo de los botones. */
 const MARGIN = 1.32;
@@ -29,7 +32,7 @@ const MAX_ZOOM = 3;
 /** Suavizar las caras de una malla enorme bloquearía la página. */
 const MAX_SMOOTH_TRIANGLES = 120_000;
 
-/** Escena con la pieza sobre la cama de impresión. Solo dibuja cuando algo cambia. */
+/** Escena con las piezas sobre la base de la impresora, una base por tanda. Solo dibuja cuando algo cambia. */
 export class ModelScene {
   private renderer: WebGLRenderer;
   private scene = new Scene();
@@ -45,9 +48,9 @@ export class ModelScene {
 
   constructor(
     private container: HTMLElement,
-    triangles: Triangles,
+    beds: Triangles[],
     color: string,
-    bed: [number, number],
+    bedSize: [number, number],
   ) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -66,8 +69,10 @@ export class ModelScene {
     this.renderer.domElement.addEventListener("wheel", this.onWheel, { passive: false });
 
     this.material.color = new Color(color);
-    this.addModel(triangles);
-    this.addBed(bed);
+    const side = Math.ceil(Math.max(...bedSize) / GRID_CELL) * GRID_CELL;
+    const spots = beds.map((_, i) => bedPosition(i, beds.length, side + BED_GAP));
+    this.addModels(beds, spots);
+    this.addGrids(side, spots);
     this.fit(false);
 
     this.observer = new ResizeObserver(() => this.resize());
@@ -119,26 +124,30 @@ export class ModelScene {
     this.renderer.domElement.remove();
   }
 
-  private addModel(triangles: Triangles) {
-    let geometry = new BufferGeometry();
-    geometry.setAttribute("position", new BufferAttribute(triangles.slice(), 3));
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
-    geometry.translate(-(box.min.x + box.max.x) / 2, -(box.min.y + box.max.y) / 2, -box.min.z);
-    if (triangles.length / 9 <= MAX_SMOOTH_TRIANGLES) geometry = toCreasedNormals(geometry, Math.PI / 6);
-    else geometry.computeVertexNormals();
-    geometry.computeBoundingBox();
-    const size = geometry.boundingBox!.getSize(new Vector3());
-    this.center.set(0, 0, size.z / 2);
-    this.radius = size.length() / 2;
+  private addModels(beds: Triangles[], spots: Vector3[]) {
+    const smooth = beds.reduce((sum, bed) => sum + bed.length / 9, 0) <= MAX_SMOOTH_TRIANGLES;
+    const bounds = new Box3();
+    beds.forEach((triangles, i) => {
+      let geometry = new BufferGeometry();
+      geometry.setAttribute("position", new BufferAttribute(triangles.slice(), 3));
+      geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox!;
+      geometry.translate(spots[i].x - (min.x + max.x) / 2, spots[i].y - (min.y + max.y) / 2, -min.z);
+      if (smooth) geometry = toCreasedNormals(geometry, Math.PI / 6);
+      else geometry.computeVertexNormals();
+      geometry.computeBoundingBox();
+      bounds.union(geometry.boundingBox!);
+
+      const mesh = new Mesh(geometry, this.material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    });
+    bounds.getCenter(this.center);
+    this.radius = bounds.getSize(new Vector3()).length() / 2;
     // El alcance de la cámara depende de la pieza: si no, las muy grandes no se verían.
     this.camera.near = this.radius * 0.05;
     this.camera.far = this.radius * 60 + 1000;
-
-    const mesh = new Mesh(geometry, this.material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
 
     const key = new DirectionalLight(0xffffff, 2.2);
     key.position.set(0.35, -1.1, 2).multiplyScalar(this.radius * 3).add(this.center);
@@ -165,16 +174,17 @@ export class ModelScene {
 
     const shadow = new Mesh(new PlaneGeometry(reach * 6, reach * 6), new ShadowMaterial({ opacity: 0.14 }));
     shadow.receiveShadow = true;
-    shadow.position.z = -this.radius * 0.002;
+    shadow.position.set(this.center.x, this.center.y, -this.radius * 0.002);
     this.scene.add(shadow);
   }
 
-  private addBed([width, depth]: [number, number]) {
-    const side = Math.ceil(Math.max(width, depth) / GRID_CELL) * GRID_CELL;
-    const grid = new GridHelper(side, side / GRID_CELL, 0xd3d3d3, 0xd3d3d3);
-    grid.rotateX(Math.PI / 2);
-    grid.position.z = -this.radius * 0.004;
-    this.scene.add(grid);
+  private addGrids(side: number, spots: Vector3[]) {
+    for (const spot of spots) {
+      const grid = new GridHelper(side, side / GRID_CELL, 0xd3d3d3, 0xd3d3d3);
+      grid.rotateX(Math.PI / 2);
+      grid.position.set(spot.x, spot.y, -this.radius * 0.004);
+      this.scene.add(grid);
+    }
   }
 
   private fitDistance() {
@@ -230,4 +240,13 @@ export class ModelScene {
   private render() {
     this.renderer.render(this.scene, this.camera);
   }
+}
+
+/** Centro de cada base: en una cuadrícula lo más cuadrada posible, de izquierda a derecha y hacia el fondo. */
+function bedPosition(index: number, total: number, step: number): Vector3 {
+  const columns = Math.ceil(Math.sqrt(total));
+  const rows = Math.ceil(total / columns);
+  const column = index % columns;
+  const row = Math.floor(index / columns);
+  return new Vector3((column - (columns - 1) / 2) * step, (row - (rows - 1) / 2) * step, 0);
 }

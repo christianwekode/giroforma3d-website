@@ -29,6 +29,8 @@ const NARROW_SOLID = 1.8;
 const INFILL_OVERLAP = 0.15;
 const SUPPORT_GAP = 0.35;
 const MIN_STEEP_AREA = 0.5;
+/** Hueco entre dos apoyos que la impresora salta sin soporte, en mm. */
+const MAX_BRIDGE = 10;
 
 export function sliceLayers(
   triangles: Triangles,
@@ -100,7 +102,7 @@ export function sliceLayers(
     if (i % 20 === 0) onProgress?.(0.5 + (0.35 * i) / count);
   }
 
-  if (printer.supports.enabled) addSupports(layers, outlines, h, printer.supports.thresholdAngle);
+  if (printer.supports.enabled) addSupports(layers, outlines, h, print.supportAngle);
   onProgress?.(1);
   return layers;
 }
@@ -163,7 +165,8 @@ function buildWalls(outline: Paths, height: number, printer: PrinterProfile) {
   return { outerWalls, innerWalls, inside, gapArea };
 }
 
-function perimeter(paths: Paths): number {
+/** Longitud de los contornos en mm. */
+export function perimeter(paths: Paths): number {
   let total = 0;
   for (const path of paths) {
     let last = path[path.length - 1];
@@ -175,6 +178,9 @@ function perimeter(paths: Paths): number {
   return total / 10_000;
 }
 
+/** Une las zonas separadas por menos de `gap` milímetros. */
+const closeGaps = (paths: Paths, gap: number) => offset(offset(paths, gap / 2), -gap / 2);
+
 /** Recorre el modelo de arriba abajo acumulando la sombra de lo que queda en el aire. */
 function addSupports(layers: Layer[], outlines: Paths[], height: number, thresholdAngle: number) {
   const reach = height / Math.tan((thresholdAngle * Math.PI) / 180);
@@ -182,7 +188,8 @@ function addSupports(layers: Layer[], outlines: Paths[], height: number, thresho
   for (let i = layers.length - 1; i > 0; i--) {
     if (outlines[i] !== outlines[i - 1]) {
       // Con que una franja sobresalga más de la cuenta, se sujeta todo lo que vuela a su alrededor.
-      const steep = dropSmall(difference(outlines[i], offset(outlines[i - 1], reach)), MIN_STEEP_AREA);
+      let steep = dropSmall(difference(outlines[i], offset(outlines[i - 1], reach)), MIN_STEEP_AREA);
+      if (steep.length) steep = dropSmall(difference(steep, closeGaps(outlines[i - 1], MAX_BRIDGE)), MIN_STEEP_AREA);
       if (steep.length) {
         const hanging = difference(outlines[i], outlines[i - 1]);
         shadow = union(shadow, intersection(offset(steep, reach), hanging));

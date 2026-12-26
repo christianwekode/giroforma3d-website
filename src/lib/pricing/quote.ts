@@ -3,7 +3,7 @@ import type { SliceEstimate } from "../slicer/types";
 import type { Pricing } from "./config";
 
 export interface Quote {
-  /** Totales del pedido, con todas las piezas. */
+  /** Totales del pedido. */
   grams: number;
   seconds: number;
   /** Euros. */
@@ -13,19 +13,20 @@ export interface Quote {
   /** Lo que falta para llegar al pedido mínimo. */
   minimumExtra: number;
   total: number;
-  perPiece: number;
+  /** Euros por pieza o por juego. */
+  perUnit: number;
   deliveryDays: number;
 }
 
 const cents = (euros: number) => Math.round(euros * 100) / 100;
 
 export function calculateQuote(
-  piece: Pick<SliceEstimate, "grams" | "seconds">,
+  unit: Pick<SliceEstimate, "grams" | "seconds">,
   options: Pick<PrintOptions, "material" | "quantity">,
   pricing: Pricing,
 ): Quote {
-  const grams = piece.grams * options.quantity;
-  const seconds = piece.seconds * options.quantity;
+  const grams = unit.grams * options.quantity;
+  const seconds = unit.seconds * options.quantity;
   const hours = seconds / 3600;
   const material = cents(grams * pricing.materials[options.material].perGram);
   const printing = cents(hours * pricing.perHour);
@@ -40,7 +41,7 @@ export function calculateQuote(
     setup,
     minimumExtra,
     total,
-    perPiece: cents(total / options.quantity),
+    perUnit: cents(total / options.quantity),
     deliveryDays: Math.max(1, pricing.delivery.baseDays + Math.ceil(hours / pricing.delivery.hoursPerDay)),
   };
 }

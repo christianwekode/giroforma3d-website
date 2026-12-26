@@ -6,6 +6,12 @@ export interface PrintProfile {
   layerHeight: number;
   topLayers: number;
   bottomLayers: number;
+  /** Aceleraciones en mm/s². */
+  acceleration: number;
+  outerWallAcceleration: number;
+  infillPattern: "grid" | "gyroid";
+  /** Ángulo desde la horizontal por debajo del cual hace falta soporte. */
+  supportAngle: number;
   /** Velocidades en mm/s. */
   speeds: {
     outerWall: number;
@@ -20,9 +26,7 @@ export interface PrinterProfile {
   walls: number;
   outerWallWidth: number;
   lineWidth: number;
-  /** Aceleración de impresión en mm/s². */
-  acceleration: number;
-  outerWallAcceleration: number;
+  /** mm/s² */
   firstLayerAcceleration: number;
   /** Cambio brusco de velocidad admitido en una esquina, en mm/s. */
   jerk: number;
@@ -40,8 +44,6 @@ export interface PrinterProfile {
   overhangSpeeds: [number, number, number];
   supports: {
     enabled: boolean;
-    /** Ángulo desde la horizontal por debajo del cual hace falta soporte. */
-    thresholdAngle: number;
     density: number;
     speed: number;
   };

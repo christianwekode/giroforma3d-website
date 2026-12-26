@@ -40,7 +40,7 @@ export function CalculatorTeaser() {
           </p>
           <div className="absolute right-5 bottom-5 flex flex-col gap-1 rounded-24 bg-white px-6 py-4 shadow-float desktop:right-8 desktop:bottom-8">
             <p className="type-note text-muted">2 piezas en PLA naranja</p>
-            <p className="type-h3">16,75 €</p>
+            <p className="type-h3">15,97 €</p>
           </div>
         </div>
       </section>

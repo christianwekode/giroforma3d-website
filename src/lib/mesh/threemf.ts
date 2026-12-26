@@ -27,8 +27,8 @@ interface Model {
   items: Reference[];
 }
 
-/** Lee un 3MF, también los de Bambu Studio y PrusaSlicer, que reparten las piezas en varios archivos. */
-export function parse3mf(buffer: ArrayBuffer): Triangles {
+/** Lee los objetos de un 3MF, también los de Bambu Studio y PrusaSlicer, que los reparten en varios archivos. */
+export function parse3mf(buffer: ArrayBuffer): Triangles[] {
   let unzipped = 0;
   const files = unzipSync(new Uint8Array(buffer), {
     filter: (file) => {
@@ -53,9 +53,8 @@ export function parse3mf(buffer: ArrayBuffer): Triangles {
   const main = Object.keys(files).find((name) => /^3d\/[^/]+\.model$/i.test(name)) ?? Object.keys(files)[0];
   if (!main) throw new Error("3MF sin modelo");
 
-  const out: number[] = [];
   const root = load(`/${main}`);
-  const place = (reference: Reference, transforms: Transform[], depth: number) => {
+  const place = (out: number[], reference: Reference, transforms: Transform[], depth: number) => {
     const object = load(reference.path).objects.get(reference.id);
     if (!object || object.support || depth > 16) return;
     const chain = reference.transform ? [reference.transform, ...transforms] : transforms;
@@ -72,10 +71,13 @@ export function parse3mf(buffer: ArrayBuffer): Triangles {
       }
       out.push(x * root.unit, y * root.unit, z * root.unit);
     }
-    for (const part of object.parts) place(part, chain, depth + 1);
+    for (const part of object.parts) place(out, part, chain, depth + 1);
   };
-  for (const item of root.items) place(item, [], 0);
-  return new Float32Array(out);
+  return root.items.map((item) => {
+    const out: number[] = [];
+    place(out, item, [], 0);
+    return new Float32Array(out);
+  });
 }
 
 function readModel(xml: string, path: string): Model {

@@ -8,8 +8,8 @@ import type { MaterialProfile, PrinterProfile } from "../slicer/types";
  */
 export const DEFAULT_CONFIG = {
   materiales: {
-    PLA: { precioKg: 40, densidad: 1.26, caudalMaximo: 21, segundosMinimosPorCapa: 6, factorFlujo: 0.98 },
-    PETG: { precioKg: 45, densidad: 1.25, caudalMaximo: 13, segundosMinimosPorCapa: 12, factorFlujo: 0.94 },
+    PLA: { precioKg: 40, densidad: 1.26, caudalMaximo: 21, segundosMinimosPorCapa: 4, factorFlujo: 0.98 },
+    PETG: { precioKg: 45, densidad: 1.25, caudalMaximo: 15, segundosMinimosPorCapa: 12, factorFlujo: 0.95 },
   },
   /** Euros por hora de impresión. */
   precioHora: 1.5,
@@ -27,7 +27,7 @@ export const DEFAULT_CONFIG = {
   },
   impresora: {
     /** Medidas máximas de una pieza, en mm. */
-    volumenMm: [180, 180, 180],
+    volumenMm: [256, 256, 256],
     /** Multiplica el tiempo calculado: 1.1 si tu máquina tarda un 10 % más. */
     factorTiempo: 1,
     /** Cuenta el material y el tiempo de los soportes. */
@@ -146,27 +146,25 @@ export function toPricing(config: Config): Pricing {
     minimum: config.pedidoMinimo,
     delivery: { baseDays: config.plazo.diasBase, hoursPerDay: config.plazo.horasPorDia },
     printer: {
-      ...A1_MINI,
+      ...P2S,
       timeFactor: config.impresora.factorTiempo,
-      supports: { ...A1_MINI.supports, enabled: config.impresora.soportes },
+      supports: { ...P2S.supports, enabled: config.impresora.soportes },
     },
     buildVolume: config.impresora.volumenMm,
   };
 }
 
-/** Bambu Lab A1 mini con boquilla de 0,4 mm, ajustada comparando con lo que calcula Bambu Studio. */
-export const A1_MINI: PrinterProfile = {
+/** Bambu Lab P2S con boquilla de 0,4 mm, ajustada comparando con lo que calcula Bambu Studio. */
+export const P2S: PrinterProfile = {
   firstLayerHeight: 0.2,
   walls: 2,
   outerWallWidth: 0.42,
   lineWidth: 0.45,
-  acceleration: 6000,
-  outerWallAcceleration: 5000,
   firstLayerAcceleration: 500,
   jerk: 9,
   firstLayerSpeed: 50,
   firstLayerInfillSpeed: 105,
-  travelSpeed: 700,
+  travelSpeed: 600,
   travelAcceleration: 10_000,
   retractionSeconds: 0.2,
   startSeconds: 60,
@@ -174,6 +172,6 @@ export const A1_MINI: PrinterProfile = {
   bridgeSpeed: 50,
   overhangSpeeds: [50, 30, 10],
   // Densidad y velocidad equivalentes de los soportes en árbol, con sus paredes y viajes ya contados.
-  supports: { enabled: true, thresholdAngle: 30, density: 0.6, speed: 25 },
+  supports: { enabled: true, density: 0.6, speed: 25 },
   timeFactor: 1,
 };

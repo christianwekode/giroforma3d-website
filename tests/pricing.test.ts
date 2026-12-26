@@ -10,7 +10,7 @@ afterEach(() => void vi.restoreAllMocks());
 describe("precio", () => {
   it("suma material, impresión y preparación", () => {
     const quote = calculateQuote(piece, { material: "PLA", quantity: 2 }, toPricing(buildConfig({})));
-    expect(quote).toMatchObject({ grams: 84, material: 3.36, printing: 8.5, setup: 3, total: 14.86, perPiece: 7.43 });
+    expect(quote).toMatchObject({ grams: 84, material: 3.36, printing: 8.5, setup: 3, total: 14.86, perUnit: 7.43 });
     expect(quote.deliveryDays).toBe(2);
   });
 
@@ -19,7 +19,7 @@ describe("precio", () => {
     const one = calculateQuote(piece, { material: "PLA", quantity: 1 }, pricing);
     const ten = calculateQuote(piece, { material: "PLA", quantity: 10 }, pricing);
     expect(ten.setup).toBe(one.setup);
-    expect(ten.perPiece).toBeLessThan(one.perPiece);
+    expect(ten.perUnit).toBeLessThan(one.perUnit);
   });
 
   it("llega al pedido mínimo", () => {

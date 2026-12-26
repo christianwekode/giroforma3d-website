@@ -2,18 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rejectReason } from "../files";
-import { fits, type ModelInfo } from "../mesh/measure";
+import type { Layout } from "../mesh/layout";
 import { FINISHES, type FinishId, type MaterialId } from "../options";
 import type { Pricing } from "../pricing/config";
-import type { SliceEstimate, Triangles } from "../slicer/types";
+import type { SliceEstimate } from "../slicer/types";
 import type { WorkerRequest, WorkerResponse } from "./messages";
 
-export interface OpenModel {
+export interface OpenModel extends Layout {
   file: File;
-  triangles: Triangles;
-  info: ModelInfo;
-  /** Si es `false` no se calcula el precio: hay que verlo a mano. */
-  fits: boolean;
 }
 
 export type ModelState =
@@ -87,15 +83,7 @@ export function useModel(options: { material: MaterialId; finish: FinishId; infi
       current.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
         switch (data.type) {
           case "opened":
-            setState({
-              status: "ready",
-              model: {
-                file,
-                triangles: data.triangles,
-                info: data.info,
-                fits: fits(data.info.size, pricing.buildVolume),
-              },
-            });
+            setState({ status: "ready", model: { file, ...data.layout } });
             break;
           case "unreadable":
             fail();
@@ -119,7 +107,8 @@ export function useModel(options: { material: MaterialId; finish: FinishId; infi
       };
       try {
         const buffer = await file.arrayBuffer();
-        if (worker.current === current) current.postMessage({ type: "open", name: file.name, buffer }, [buffer]);
+        const request: WorkerRequest = { type: "open", name: file.name, buffer, buildVolume: pricing.buildVolume };
+        if (worker.current === current) current.postMessage(request, [buffer]);
       } catch {
         fail();
       }

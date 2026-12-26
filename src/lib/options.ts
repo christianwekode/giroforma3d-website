@@ -53,15 +53,19 @@ export const colorOf = (id: ColorId) => COLORS.find((color) => color.id === id)!
 export const FINISH_IDS = ["rapido", "estandar", "fino"] as const;
 export type FinishId = (typeof FINISH_IDS)[number];
 
-/** Perfiles de Bambu Studio para la A1 mini con boquilla de 0,4 mm. */
+/** Perfiles de Bambu Studio para la P2S con boquilla de 0,4 mm: 0,24 y 0,20 Standard y 0,12 High Quality. */
 export const FINISHES: Record<FinishId, { name: string; print: PrintProfile }> = {
   rapido: {
     name: "Rápido",
     print: {
-      layerHeight: 0.28,
-      topLayers: 4,
+      layerHeight: 0.24,
+      topLayers: 5,
       bottomLayers: 3,
-      speeds: { outerWall: 200, innerWall: 200, sparseInfill: 200, solidInfill: 200 },
+      acceleration: 10_000,
+      outerWallAcceleration: 5000,
+      infillPattern: "grid",
+      supportAngle: 35,
+      speeds: { outerWall: 200, innerWall: 230, sparseInfill: 270, solidInfill: 250 },
     },
   },
   estandar: {
@@ -70,7 +74,11 @@ export const FINISHES: Record<FinishId, { name: string; print: PrintProfile }> =
       layerHeight: 0.2,
       topLayers: 5,
       bottomLayers: 3,
-      speeds: { outerWall: 200, innerWall: 300, sparseInfill: 270, solidInfill: 240 },
+      acceleration: 10_000,
+      outerWallAcceleration: 6000,
+      infillPattern: "grid",
+      supportAngle: 30,
+      speeds: { outerWall: 200, innerWall: 300, sparseInfill: 270, solidInfill: 250 },
     },
   },
   fino: {
@@ -79,7 +87,11 @@ export const FINISHES: Record<FinishId, { name: string; print: PrintProfile }> =
       layerHeight: 0.12,
       topLayers: 5,
       bottomLayers: 5,
-      speeds: { outerWall: 200, innerWall: 350, sparseInfill: 430, solidInfill: 320 },
+      acceleration: 4000,
+      outerWallAcceleration: 2000,
+      infillPattern: "gyroid",
+      supportAngle: 20,
+      speeds: { outerWall: 60, innerWall: 150, sparseInfill: 180, solidInfill: 180 },
     },
   },
 };
@@ -117,4 +129,15 @@ export function describeOptions({ material, color, finish, infill }: PrintOption
   return `${material} ${colorOf(color).name.toLowerCase()}, acabado ${FINISHES[finish].name.toLowerCase()}, relleno${NBSP}${infill}${NBSP}%`;
 }
 
-export const pieces = (quantity: number) => `${quantity} ${quantity === 1 ? "pieza" : "piezas"}`;
+const plural = (word: string, count: number) => (count === 1 ? word : `${word}s`);
+
+/** Lo que se encarga: una pieza o, si el archivo trae varias, un juego. */
+export const unitOf = (piecesInFile: number) => (piecesInFile > 1 ? "juego" : "pieza");
+
+/** "2 piezas" o "2 juegos de 6 piezas" */
+export function describeQuantity(quantity: number, piecesInFile: number): string {
+  const text = `${quantity} ${unitName(piecesInFile, quantity)}`;
+  return piecesInFile > 1 ? `${text} de ${piecesInFile} piezas` : text;
+}
+
+export const unitName = (piecesInFile: number, quantity: number) => plural(unitOf(piecesInFile), quantity);

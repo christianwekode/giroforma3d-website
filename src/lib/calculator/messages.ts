@@ -1,9 +1,10 @@
-import type { ModelInfo } from "../mesh/measure";
-import type { MaterialProfile, PrinterProfile, PrintProfile, SliceEstimate, Triangles } from "../slicer/types";
+import type { Layout } from "../mesh/layout";
+import type { Size } from "../mesh/measure";
+import type { MaterialProfile, PrinterProfile, PrintProfile, SliceEstimate } from "../slicer/types";
 
 /** Lo que se le pide al worker. */
 export type WorkerRequest =
-  | { type: "open"; name: string; buffer: ArrayBuffer }
+  | { type: "open"; name: string; buffer: ArrayBuffer; buildVolume: Size }
   | {
       type: "estimate";
       id: number;
@@ -15,7 +16,7 @@ export type WorkerRequest =
 
 /** Lo que responde. */
 export type WorkerResponse =
-  | { type: "opened"; triangles: Triangles; info: ModelInfo }
+  | { type: "opened"; layout: Layout }
   | { type: "unreadable" }
   | { type: "progress"; id: number; fraction: number }
   | { type: "estimated"; id: number; estimate: SliceEstimate }
