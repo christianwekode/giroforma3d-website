@@ -84,6 +84,31 @@
   }
 }
 
+/* `inline` porque cada elemento pone sus propias variables: en `:root` todavía no existen. */
+@theme inline {
+  /* Subida y giro con duraciones distintas para que el vaivén no se note repetido. */
+  --animate-float:
+    float var(--float-time) var(--float-delay) var(--ease-slide) infinite alternate,
+    sway calc(var(--float-time) * 1.4) var(--float-delay) var(--ease-slide) infinite alternate;
+
+  @keyframes float {
+    from {
+      translate: 0 var(--float-height);
+    }
+    to {
+      translate: 0 calc(var(--float-height) * -1);
+    }
+  }
+  @keyframes sway {
+    from {
+      rotate: -1.5deg;
+    }
+    to {
+      rotate: 1.5deg;
+    }
+  }
+}
+
 /* Escala tipográfica del sistema de diseño: móvil, tableta y escritorio. */
 @utility type-h1 {
   font-size: 33px;
@@ -236,6 +261,7 @@
   ::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     transition-delay: 0ms !important;
   }
