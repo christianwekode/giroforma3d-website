@@ -48,16 +48,16 @@ export function Toaster() {
       {toast && (
         <div
           key={toast.id}
-          className="pointer-events-auto flex w-full max-w-[460px] animate-toast items-start gap-4 rounded-24 bg-inverse p-5 text-white shadow-float"
+          className="pointer-events-auto flex w-full max-w-[460px] animate-toast items-start gap-4 rounded-24 border border-line bg-page p-5 shadow-float"
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success text-white">
             <CheckIcon width={20} height={20} strokeWidth={2} />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="text-[15px] leading-[1.3] font-medium">{toast.title}</p>
-            <p className="type-note text-on-dark">{toast.text}</p>
+            <p className="type-note text-muted">{toast.text}</p>
           </div>
-          <button type="button" aria-label="Cerrar aviso" onClick={() => update(null)} className="text-on-dark hover:text-white">
+          <button type="button" aria-label="Cerrar aviso" onClick={() => update(null)} className="text-icon hover:text-ink">
             <CloseIcon width={20} height={20} />
           </button>
         </div>

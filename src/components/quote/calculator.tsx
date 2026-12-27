@@ -41,7 +41,10 @@ export function Calculator({ pricing }: { pricing: Pricing }) {
     reset();
     setOptions(DEFAULT_OPTIONS);
     top.current?.scrollIntoView();
-    showToast("Solicitud enviada", "La hemos recibido bien. Te escribiremos con el precio final.");
+    showToast(
+      "Solicitud enviada",
+      "Hemos recibido tu solicitud correctamente. En menos de 24 horas te contactaremos por correo.",
+    );
   };
 
   const model = state.status === "ready" ? state.model : undefined;

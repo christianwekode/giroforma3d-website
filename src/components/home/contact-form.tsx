@@ -23,7 +23,10 @@ export function ContactForm() {
     },
     onSent: () => {
       setFile(undefined);
-      showToast("Mensaje enviado", "Lo hemos recibido bien. Te responderemos por correo.");
+      showToast(
+        "Mensaje enviado",
+        "Hemos recibido tu mensaje correctamente. En menos de 24 horas te contactaremos por correo.",
+      );
     },
   });
 
