@@ -15,10 +15,17 @@ export default function PrivacyPage() {
         Los que escribes en los formularios (nombre, correo, teléfono si lo dejas, y tu mensaje) y el archivo 3D que
         adjuntas. Mientras calculas el precio, el archivo no sale de tu navegador: solo se envía si mandas la solicitud.
       </p>
+      <p>
+        Si haces un pedido, guardamos también los mensajes y archivos que nos mandas en él, la dirección de envío y los
+        datos de la factura, incluido el NIF. El número de tu tarjeta lo recibe Stripe y nosotros no lo vemos.
+      </p>
       <h2 className="type-h3">Para qué los usamos</h2>
-      <p>Para responderte, preparar tu presupuesto y fabricar la pieza si la confirmas.</p>
+      <p>Para responderte, preparar tu presupuesto y, si lo pagas, fabricar la pieza, enviártela y hacer la factura.</p>
       <h2 className="type-h3">Con quién los compartimos</h2>
-      <p>Solo con los proveedores que alojan la web y entregan el correo.</p>
+      <p>
+        Solo con los proveedores que alojan la web y sus datos, los que entregan el correo, Stripe para el pago y la
+        empresa de transporte que lleva el paquete.
+      </p>
       <h2 className="type-h3">Tus derechos</h2>
       <p>
         Puedes pedir que te enseñemos, corrijamos o borremos tus datos escribiendo a{" "}

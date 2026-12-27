@@ -2,7 +2,7 @@ import { z } from "zod";
 import { COLOR_IDS, FINISH_IDS, MATERIAL_IDS, MAX_QUANTITY } from "../options";
 
 /** Texto de una sola línea, sin saltos ni caracteres de control. */
-const line = z.string().transform((text) => text.replace(/[\u0000-\u001f\u007f]+/g, " ").trim());
+export const line = z.string().transform((text) => text.replace(/[\u0000-\u001f\u007f]+/g, " ").trim());
 
 const person = {
   name: line.pipe(z.string().min(1).max(120)),
@@ -39,3 +39,9 @@ export const contactRequestSchema = z.object({
 
 export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
 export type ContactRequest = z.infer<typeof contactRequestSchema>;
+
+/** Respuesta a una solicitud de presupuesto. Si no se ha podido avisar por correo, lleva el enlace al pedido. */
+export interface QuoteAnswer {
+  mailed: boolean;
+  path?: string;
+}

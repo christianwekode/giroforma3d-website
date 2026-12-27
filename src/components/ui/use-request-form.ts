@@ -1,24 +1,20 @@
 import { useState, type FormEvent } from "react";
-import { checkPerson, sendRequest } from "@/lib/requests/send";
+import { checkPerson, sendRequest, type Submission } from "@/lib/requests/send";
 
 type Fields = Record<string, string>;
 
-interface Submission {
-  data: unknown;
-  file?: File;
-}
-
-interface RequestForm {
+interface RequestForm<Answer> {
   url: string;
   /** Mensajes de los campos propios de este formulario que estén mal. */
   check?: (fields: Fields) => Fields;
   /** Datos que se envían, a partir de lo escrito. */
   build: (fields: Fields) => Submission | Promise<Submission>;
-  onSent: () => void;
+  /** Recibe lo que ha respondido el servidor. */
+  onSent: (answer: Answer) => void;
 }
 
 /** Valida, envía y guarda el estado de un formulario. */
-export function useRequestForm({ url, check, build, onSent }: RequestForm) {
+export function useRequestForm<Answer = object>({ url, check, build, onSent }: RequestForm<Answer>) {
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<Fields>({});
   const [failure, setFailure] = useState<string>();
@@ -39,12 +35,11 @@ export function useRequestForm({ url, check, build, onSent }: RequestForm) {
       return;
     }
     setPending(true);
-    const { data, file } = await build(fields);
-    const problem = await sendRequest(url, data, fields.web ?? "", file);
+    const { answer, problem } = await sendRequest<Answer>(url, await build(fields), fields.web ?? "");
     setPending(false);
-    if (problem) return setFailure(problem);
+    if (problem !== undefined) return setFailure(problem);
     form.reset();
-    onSent();
+    onSent(answer);
   };
 
   /** Quita el aviso de un campo en cuanto se corrige. */

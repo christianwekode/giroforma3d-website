@@ -4,7 +4,7 @@ import { Honeypot, TextArea, TextField } from "@/components/ui/field";
 import { useRequestForm } from "@/components/ui/use-request-form";
 import type { OpenModel } from "@/lib/calculator/use-model";
 import type { PrintOptions } from "@/lib/options";
-import type { QuoteRequest } from "@/lib/requests/schema";
+import type { QuoteAnswer, QuoteRequest } from "@/lib/requests/schema";
 import type { SliceEstimate } from "@/lib/slicer/types";
 
 interface RequestFormProps {
@@ -12,11 +12,13 @@ interface RequestFormProps {
   options: PrintOptions;
   /** Resultado del cálculo, esperando a que termine si hace falta. */
   finalEstimate: () => Promise<SliceEstimate | undefined>;
-  onSent: () => void;
+  /** Foto de la pieza para los correos. */
+  preview: () => Promise<Blob | undefined>;
+  onSent: (answer: Partial<QuoteAnswer>) => void;
 }
 
-export function RequestForm({ model, options, finalEstimate, onSent }: RequestFormProps) {
-  const { pending, errors, failure, onSubmit, onInput } = useRequestForm({
+export function RequestForm({ model, options, finalEstimate, preview, onSent }: RequestFormProps) {
+  const { pending, errors, failure, onSubmit, onInput } = useRequestForm<Partial<QuoteAnswer>>({
     url: "/api/presupuesto",
     build: async ({ name, email, phone, comments }) => {
       const estimate = await finalEstimate();
@@ -31,7 +33,7 @@ export function RequestForm({ model, options, finalEstimate, onSent }: RequestFo
           ? { grams: estimate.grams, supportGrams: estimate.supportGrams, seconds: estimate.seconds }
           : null,
       };
-      return { data, file: model.file };
+      return { data, file: model.file, preview: await preview() };
     },
     onSent,
   });

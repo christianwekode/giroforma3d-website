@@ -1,7 +1,20 @@
 import { MAX_UPLOAD_BYTES } from "../files";
 
-/** Envía un formulario al servidor con su archivo. Devuelve el mensaje de error, o `undefined` si ha ido bien. */
-export async function sendRequest(url: string, data: unknown, honeypot: string, file?: File): Promise<string | undefined> {
+export interface Submission {
+  data: unknown;
+  file?: File;
+  /** Foto de la pieza. */
+  preview?: Blob;
+}
+
+type Result<Answer> = { answer: Answer; problem?: undefined } | { answer?: undefined; problem: string };
+
+/** Envía un formulario al servidor con su archivo. Devuelve la respuesta o el mensaje de error. */
+export async function sendRequest<Answer>(
+  url: string,
+  { data, file, preview }: Submission,
+  honeypot: string,
+): Promise<Result<Answer>> {
   try {
     const body = new FormData();
     body.set("datos", JSON.stringify(data));
@@ -11,16 +24,17 @@ export async function sendRequest(url: string, data: unknown, honeypot: string, 
       const smaller = compressed && compressed.size < file.size;
       const content = smaller ? compressed : file;
       if (content.size > MAX_UPLOAD_BYTES)
-        return "El archivo pesa demasiado para enviarlo desde aquí. Prueba a simplificar la malla o escríbenos.";
+        return { problem: "El archivo pesa demasiado para enviarlo desde aquí. Prueba a simplificar la malla o escríbenos." };
       body.set("archivo", content, file.name);
       if (smaller) body.set("comprimido", "gzip");
+      if (preview && content.size + preview.size <= MAX_UPLOAD_BYTES) body.set("vista", preview, "vista.jpg");
     }
     const response = await fetch(url, { method: "POST", body });
-    if (response.ok) return undefined;
-    const answer: { error?: string } | null = await response.json().catch(() => null);
-    return answer?.error ?? "No hemos podido enviarlo. Vuelve a intentarlo en unos minutos.";
+    const answer = await response.json().catch(() => null);
+    if (response.ok) return { answer };
+    return { problem: answer?.error ?? "No hemos podido enviarlo. Vuelve a intentarlo en unos minutos." };
   } catch {
-    return "No hay conexión con el servidor. Comprueba tu internet y vuelve a intentarlo.";
+    return { problem: "No hay conexión con el servidor. Comprueba tu internet y vuelve a intentarlo." };
   }
 }
 

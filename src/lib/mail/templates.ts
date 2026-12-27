@@ -1,9 +1,6 @@
 import { formatBytes } from "../files";
-import { formatDays, formatDuration, formatEuros, formatGrams, formatSize, formatVolume } from "../format";
-import { FINISHES, colorOf, describeOptions, describeQuantity, unitOf } from "../options";
-import type { Config } from "../pricing/config";
-import type { Quote } from "../pricing/quote";
-import type { ContactRequest, QuoteRequest } from "../requests/schema";
+import type { ContactRequest } from "../requests/schema";
+import { escape } from "./html";
 import type { Attachment, Mail } from "./send";
 
 type Row = [label: string, value: string];
@@ -11,86 +8,6 @@ interface Section {
   title: string;
   rows?: Row[];
   text?: string;
-}
-
-export function quoteMail(request: QuoteRequest, file: Attachment, quote: Quote | null, config: Config): Mail {
-  const { options, model, estimate } = request;
-  const { material, color, finish, infill, quantity } = options;
-  const amount = describeQuantity(quantity, model.pieces);
-  const unit = unitOf(model.pieces);
-  const price = quote ? formatEuros(quote.total) : "precio a consultar";
-  const sections: Section[] = [
-    {
-      title: "Contacto",
-      rows: [
-        ["Nombre", request.name],
-        ["Correo", request.email],
-        ["Teléfono", request.phone || "No lo ha dejado"],
-      ],
-    },
-    { title: "Comentarios", text: request.comments || "Sin comentarios." },
-    {
-      title: "Pedido",
-      rows: [
-        ["Cantidad", amount],
-        ["Material", material],
-        ["Color", colorOf(color).name],
-        ["Acabado", `${FINISHES[finish].name}, capas de ${formatMillimeters(FINISHES[finish].print.layerHeight)}`],
-        ["Relleno", `${infill} %`],
-      ],
-    },
-    {
-      title: "Archivo",
-      rows: [
-        ["Nombre", file.filename],
-        ["Tamaño", formatBytes(file.content.byteLength)],
-        ["Piezas", String(model.pieces)],
-        [model.pieces > 1 ? "Pieza más grande" : "Medidas", formatSize(model.size)],
-        ["Volumen", formatVolume(model.volume)],
-      ],
-    },
-    {
-      title: "Impresión estimada",
-      rows:
-        estimate && quote
-          ? [
-              [`Peso por ${unit}`, formatGrams(estimate.grams)],
-              [`Soportes por ${unit}`, estimate.supportGrams >= 0.1 ? formatGrams(estimate.supportGrams) : "No necesita"],
-              [`Tiempo por ${unit}`, formatDuration(estimate.seconds)],
-              ["Peso total", formatGrams(quote.grams)],
-              ["Tiempo total", formatDuration(quote.seconds)],
-              ["Plazo", formatDays(quote.deliveryDays)],
-            ]
-          : undefined,
-      text:
-        estimate && quote
-          ? undefined
-          : "La calculadora no ha podido estimar este archivo (alguna pieza no cabe en la impresora o el modelo da error). Hay que revisarlo a mano.",
-    },
-  ];
-  if (quote) {
-    sections.push({
-      title: "Precio aproximado",
-      rows: [
-        ["Material", formatEuros(quote.material)],
-        ["Impresión", formatEuros(quote.printing)],
-        ["Preparación", formatEuros(quote.setup)],
-        ...(quote.minimumExtra ? [["Hasta el pedido mínimo", formatEuros(quote.minimumExtra)] as Row] : []),
-        ["Total", formatEuros(quote.total)],
-        [`Por ${unit}`, formatEuros(quote.perUnit)],
-        [
-          "Tarifas aplicadas",
-          `${material} ${formatEuros(config.materiales[material].precioKg)}/kg, ${formatEuros(config.precioHora)}/h, margen ${config.margenPorcentaje.toLocaleString("es-ES")} %`,
-        ],
-      ],
-    });
-  }
-  return {
-    subject: `Presupuesto: ${file.filename}, ${amount}, ${price}`,
-    replyTo: { name: request.name, address: request.email },
-    attachments: [file],
-    ...render("Nueva solicitud de presupuesto", `${describeOptions(options)}. ${amount}, ${price}.`, sections),
-  };
 }
 
 export function contactMail(request: ContactRequest, file?: Attachment): Mail {
@@ -109,11 +26,6 @@ export function contactMail(request: ContactRequest, file?: Attachment): Mail {
     ]),
   };
 }
-
-const formatMillimeters = (mm: number) => `${mm.toLocaleString("es-ES", { minimumFractionDigits: 2 })} mm`;
-
-const escape = (text: string) =>
-  text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`).replace(/\r?\n/g, "<br>");
 
 function render(title: string, intro: string, sections: Section[]): Pick<Mail, "html" | "text"> {
   const date = new Date().toLocaleString("es-ES", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Madrid" });

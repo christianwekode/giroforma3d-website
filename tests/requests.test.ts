@@ -1,9 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_FILE_BYTES } from "@/lib/files";
-import { quoteMail } from "@/lib/mail/templates";
-import { buildConfig, toPricing } from "@/lib/pricing/config";
-import { calculateQuote } from "@/lib/pricing/quote";
 import { RequestError, receiveRequest } from "@/lib/requests/receive";
 import { quoteRequestSchema, type QuoteRequest } from "@/lib/requests/schema";
 
@@ -55,23 +52,5 @@ describe("recibir una solicitud", () => {
 
   it("descarta lo que rellena un robot", async () => {
     expect(await receiveRequest(request({ datos, web: "spam" }), quoteRequestSchema)).toBeNull();
-  });
-});
-
-describe("correo de la solicitud", () => {
-  const config = buildConfig({});
-  const file = { filename: "pieza.stl", content: Buffer.from("solid pieza") };
-
-  it("lleva los datos, el precio y el archivo", () => {
-    const quote = calculateQuote(data.estimate!, data.options, toPricing(config));
-    const mail = quoteMail(data, file, quote, config);
-    expect(mail.replyTo.address).toBe("ana@example.com");
-    expect(mail.attachments).toEqual([file]);
-    for (const text of ["PETG", "3 piezas", "35 %", "126", "2 h 53 min", "Para un acuario"]) expect(mail.text).toContain(text);
-    expect(mail.html).not.toContain("<b>López");
-  });
-
-  it("avisa cuando no hay precio", () => {
-    expect(quoteMail({ ...data, estimate: null }, file, null, config).subject).toContain("precio a consultar");
   });
 });
