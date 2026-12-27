@@ -18,7 +18,7 @@ export default function LegalNoticePage() {
       <h2 className="type-h3">Precios de la calculadora</h2>
       <p>
         El precio que muestra la calculadora es una estimación. El precio final se confirma por correo después de revisar
-        el archivo, y no imprimimos nada hasta que lo aceptas.
+        el archivo, y no imprimimos nada hasta que lo pagas.
       </p>
       <h2 className="type-h3">Archivos que nos envías</h2>
       <p>

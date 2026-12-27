@@ -1,6 +1,6 @@
 # Giroforma3D
 
-Web de impresión 3D por encargo, con una calculadora que lamina el archivo en el navegador y da un precio aproximado.
+Web de impresión 3D por encargo, con una calculadora que lamina el archivo en el navegador y da un precio aproximado, y una zona de pedidos para seguir cada encargo desde la solicitud hasta la entrega.
 
 Next.js 16, React 19, Tailwind 4 y three.js. Hace falta Node 20.9 o superior y pnpm.
 
@@ -12,7 +12,7 @@ pnpm dev        # http://localhost:3000
 | Comando | Qué hace |
 | --- | --- |
 | `pnpm build` y `pnpm start` | Compila y arranca la versión de producción |
-| `pnpm test` | Pruebas de lectura de archivos, laminado, precios y solicitudes |
+| `pnpm test` | Pruebas de lectura de archivos, laminado, precios, solicitudes, pedidos y pagos |
 | `pnpm typecheck` y `pnpm lint` | Tipos y estilo |
 
 ## Cómo se calcula el precio
@@ -76,20 +76,56 @@ Sirve para cambiar los precios sin volver a desplegar. Global Config es el nombr
 
 Los demás campos, como las medidas de la impresora (`impresora.volumenMm`), están en `DEFAULT_CONFIG`, en `src/lib/pricing/config.ts`. Un valor mal escrito se ignora y queda anotado en los registros del servidor. Los precios se leen al abrir la calculadora.
 
+## Pedidos
+
+Cada solicitud crea un pedido con su propia página, `/pedidos/CLAVE`. El cliente recibe el enlace por correo y entra escribiendo el correo con el que lo pidió. Los pedidos se gestionan en `/admin`.
+
+```
+En revisión → Pago pendiente → Pagado → En fabricación → Enviado → Finalizado
+```
+
+- **Cancelado:** el cliente puede cancelar hasta que paga, y el administrador hasta que lo envía. Si ya estaba pagado, se devuelve el dinero por Stripe.
+- **En disputa:** el cliente puede reclamar desde que paga hasta 14 días después de finalizar. El administrador lo resuelve dejándolo donde estaba, repitiendo la pieza o devolviendo todo o una parte.
+
+Quién puede hacer qué en cada estado está en `src/lib/orders/rules.ts`.
+
+### Probarlo en tu ordenador
+
+Crea `.env.local` con `ADMIN_USUARIO` y `ADMIN_PASSWORD` y arranca `pnpm dev`. No hace falta nada más: los pedidos se guardan en `.datos/`, los correos en `.correos/` y el pago se simula con un botón. Borra `.datos/` para empezar de cero.
+
+### Ponerlo en marcha en Vercel
+
+1. **Base de datos.** En el proyecto, Storage > Create Database > Neon, con el plan gratuito. Al conectarla, Vercel añade `DATABASE_URL`. Las tablas se crean solas la primera vez.
+2. **Administración.** Añade `ADMIN_USUARIO` y `ADMIN_PASSWORD`. Al cambiar cualquiera de las dos se cierran las sesiones abiertas.
+3. **Pago.** Añade `STRIPE_SECRET_KEY`. En Stripe, crea un webhook que apunte a `https://TU-DOMINIO/api/stripe` con el evento `checkout.session.completed` y copia su secreto en `STRIPE_WEBHOOK_SECRET`. Para probar una vista previa sin Stripe, pon `PAGO_SIMULADO=1` solo en Preview.
+4. **Correo.** Los clientes también reciben correos, así que hace falta un dominio verificado. Lo tienes en el apartado siguiente.
+5. **Dirección.** Si tienes dominio propio, ponlo en `URL_WEB` para los enlaces de los correos.
+
+Vuelve a desplegar después de añadir las variables. Sin base de datos, las solicitudes de presupuesto fallan.
+
+### Lo que es provisional
+
+- **El acceso.** El servidor compara lo que escribes con las variables de entorno y el navegador guarda una clave firmada en `localStorage`. Está en `src/lib/orders/access.ts` y `src/lib/orders/browser.ts`, que es lo que cambiará con Supabase.
+- **Los archivos.** Se guardan en la propia base de datos para no depender de otro servicio. El plan gratuito de Neon da 0,5 GB, suficiente para pruebas. El guardado está en `src/lib/orders/files.ts`.
+
+Supabase también es Postgres, así que para cambiar la base de datos basta con poner su `DATABASE_URL`.
+
 ## Correo
 
-Las solicitudes llegan a `CORREO_DESTINO` (por defecto, christian@wekode.es) con todos los datos y el archivo adjunto. Al responder, contestas directamente al cliente.
+Los avisos de pedidos y los mensajes de contacto llegan a `CORREO_DESTINO` (por defecto, christian@wekode.es). El de una solicitud nueva lleva el archivo adjunto. Los clientes reciben un correo con el enlace a su pedido cada vez que cambia algo o les escribes.
 
 Elige una opción:
 
-- **Resend:** `RESEND_API_KEY` con tu clave y `CORREO_REMITENTE` con una dirección de un dominio verificado en Resend. Sin `CORREO_REMITENTE` se usa la dirección de pruebas de Resend, que solo entrega al correo de la propia cuenta.
+- **Resend:** `RESEND_API_KEY` con tu clave y `CORREO_REMITENTE` con una dirección de un dominio verificado en Resend. Sin `CORREO_REMITENTE` se usa la dirección de pruebas de Resend, que solo entrega al correo de la propia cuenta: a los clientes no les llegaría nada.
 - **Otro servidor:** `SMTP_URL`, por ejemplo `smtps://usuario:clave@smtp.tudominio.com:465`, y `CORREO_REMITENTE`.
 
-Sin ninguna de las dos, `pnpm dev` guarda cada correo en `.correos/` en vez de enviarlo. En producción, el visitante ve un aviso de que no se ha podido enviar.
+Sin ninguna de las dos, `pnpm dev` guarda cada correo en `.correos/` en vez de enviarlo. En producción, si el correo de una solicitud no sale, el pedido queda guardado y el visitante ve el enlace en pantalla.
 
 ## Tamaño de los archivos
 
 El límite es de 5 MB y está en `src/lib/files.ts`. Vercel no acepta peticiones de más de 4,5 MB, así que el archivo se comprime antes de enviarlo. Los 3MF ya vienen comprimidos y su límite es de 4,4 MB. Para subirlo más habría que pasar los archivos por un almacén como Vercel Blob.
+
+En los mensajes de un pedido caben 10 archivos de 5 MB. Se suben en trozos de hasta 4 MB, así que ese límite de Vercel no les afecta.
 
 ## Dónde está cada cosa
 
@@ -98,8 +134,14 @@ El límite es de 5 MB y está en `src/lib/files.ts`. Vercel no acepta peticiones
 | Correo, teléfono, Instagram y menú | `src/lib/site.ts` |
 | Materiales, colores, acabados y rellenos | `src/lib/options.ts` |
 | Fotos | `src/assets/` |
-| Textos legales | `src/app/(legal)/` |
-| Contenido del correo | `src/lib/mail/templates.ts` |
+| Textos legales | `src/app/(web)/(legal)/` |
+| Contenido de los correos de pedidos | `src/lib/orders/mails.ts` |
+| Contenido del correo de contacto | `src/lib/mail/templates.ts` |
+| Estados, permisos y plazos de los pedidos | `src/lib/orders/rules.ts` |
+| Textos de cada estado | `src/lib/orders/texts.ts` |
+| Tablas de la base de datos | `src/lib/db/schema.ts` |
+| Pago con Stripe | `src/lib/orders/payments.ts` |
+| Páginas de pedidos y administración | `src/components/orders/` y `src/components/admin/` |
 | Lectura de archivos 3D y colocación de las piezas | `src/lib/mesh/` |
 | Laminado | `src/lib/slicer/` |
 | Calculadora | `src/components/quote/` |

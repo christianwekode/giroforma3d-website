@@ -10,12 +10,16 @@ interface ViewerProps {
   color: string;
   bedSize: [number, number];
   label: string;
+  /** Qué decir si el navegador no puede con el 3D. */
+  unsupported: string;
+  /** Recibe una función que hace una foto de la pieza, para los correos. */
+  onReady?: (snapshot: () => Promise<Blob | null>) => void;
 }
 
 const ZOOM_STEP = 1.25;
 const KEY_ANGLE = Math.PI / 12;
 
-export default function Viewer({ beds, color, bedSize, label }: ViewerProps) {
+export default function Viewer({ beds, color, bedSize, label, unsupported, onReady }: ViewerProps) {
   const container = useRef<HTMLDivElement>(null);
   const scene = useRef<ModelScene | null>(null);
   const firstColor = useRef(color);
@@ -37,6 +41,10 @@ export default function Viewer({ beds, color, bedSize, label }: ViewerProps) {
   }, [beds, width, depth]);
 
   useEffect(() => {
+    onReady?.(() => scene.current?.snapshot() ?? Promise.resolve(null));
+  }, [onReady]);
+
+  useEffect(() => {
     firstColor.current = color;
     scene.current?.setColor(color);
   }, [color]);
@@ -56,7 +64,7 @@ export default function Viewer({ beds, color, bedSize, label }: ViewerProps) {
   if (failed) {
     return (
       <p className="type-body absolute inset-0 flex items-center justify-center p-12 text-center text-muted">
-        Tu navegador no puede mostrar el modelo en 3D, pero el precio se calcula igual.
+        {unsupported}
       </p>
     );
   }

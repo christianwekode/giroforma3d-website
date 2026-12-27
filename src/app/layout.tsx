@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Albert_Sans, Inter } from "next/font/google";
 import type { ReactNode } from "react";
-import { Footer } from "@/components/site/footer";
-import { Header } from "@/components/site/header";
 import { Toaster } from "@/components/ui/toast";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -17,11 +15,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es" className={`${inter.variable} ${albert.variable}`}>
+    <html lang="es" data-scroll-behavior="smooth" className={`${inter.variable} ${albert.variable}`}>
       <body className="flex min-h-dvh flex-col">
-        <Header />
-        <main className="flex-1 overflow-x-clip">{children}</main>
-        <Footer />
+        {children}
         <Toaster />
       </body>
     </html>

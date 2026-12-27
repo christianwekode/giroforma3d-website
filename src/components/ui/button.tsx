@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 const VARIANTS = {
   primary: { base: "bg-inverse text-white", fill: "bg-hover", hover: "text-ink" },
   secondary: { base: "border border-inverse-strong text-ink", fill: "bg-inverse-strong", hover: "text-white" },
+  outline: { base: "border border-line-strong text-ink", fill: "bg-inverse-strong", hover: "text-white" },
   light: { base: "bg-white text-ink", fill: "bg-hover-dark", hover: "text-white" },
 };
 
@@ -21,7 +22,7 @@ interface Look {
 }
 
 const shape = ({ variant = "primary", size = "lg", className = "" }: Omit<Look, "children">) =>
-  `group/button relative isolate inline-flex shrink-0 items-center justify-center overflow-hidden rounded-33 leading-[1.2] font-medium whitespace-nowrap ${VARIANTS[variant].base} ${SIZES[size]} ${className}`;
+  `group/button relative isolate inline-flex shrink-0 items-center justify-center overflow-hidden rounded-33 leading-[1.2] font-medium whitespace-nowrap disabled:pointer-events-none disabled:opacity-40 ${VARIANTS[variant].base} ${SIZES[size]} ${className}`;
 
 /** Al pasar el ratón sube un relleno redondeado y el texto se desliza con él. */
 function Label({ variant = "primary", children }: Pick<Look, "variant" | "children">) {
@@ -80,3 +81,10 @@ export function SubmitButton({ pending, children }: { pending: boolean; children
     </button>
   );
 }
+
+/** Acción secundaria con aspecto de enlace. */
+export function TextButton({ danger, className = "", ...props }: ComponentProps<"button"> & { danger?: boolean }) {
+  return <button type="button" className={`${textLink} ${danger ? "text-error-text" : ""} ${className}`} {...props} />;
+}
+
+export const textLink = "type-label-small underline underline-offset-3 hover:no-underline";

@@ -50,6 +50,56 @@ export const CloseIcon = icon(24, 1.5, <path d="m6 6 12 12M18 6 6 18" />);
 export const CheckIcon = icon(24, 1.5, <path d="M20 6 9 17l-5-5" />);
 export const AlertIcon = icon(24, 1.5, <path d="M12 7v6M12 16.5v.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />);
 
+export const ClockIcon = icon(24, 1.5, <path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />);
+export const TagIcon = icon(
+  24,
+  1.5,
+  <path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2c0 .5.2 1 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4l-8.7-8.7ZM7.5 7.5h.01" />,
+);
+export const CardIcon = icon(
+  24,
+  1.5,
+  <path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM2 10h20" />,
+);
+export const PrinterIcon = icon(
+  24,
+  1.5,
+  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z" />,
+);
+export const TruckIcon = icon(
+  24,
+  1.5,
+  <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.7l-3.5-4.3a1 1 0 0 0-.8-.4H14M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM19 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z" />,
+);
+export const PackageIcon = icon(
+  24,
+  1.5,
+  <path d="m16 16 2 2 4-4M21 10V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l2-1.1M7.5 4.3l9 5.1M3.3 7l8.7 5 8.7-5M12 22V12" />,
+);
+export const WarningIcon = icon(
+  24,
+  1.5,
+  <path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3ZM12 9v4M12 17h.01" />,
+);
+export const ResolvedIcon = icon(24, 1.5, <path d="m9 12 2 2 4-4M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" />);
+export const UndoIcon = icon(24, 1.5, <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />);
+export const BanIcon = icon(24, 1.5, <path d="m4.9 4.9 14.2 14.2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" />);
+export const ClipIcon = icon(
+  24,
+  1.5,
+  <path d="m21.4 11.1-9.2 9.1a6 6 0 0 1-8.5-8.4l8.6-8.6A4 4 0 1 1 18 8.8l-8.6 8.6a2 2 0 0 1-2.8-2.9l8.4-8.4" />,
+);
+export const ExternalIcon = icon(
+  24,
+  1.5,
+  <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />,
+);
+export const LogoutIcon = icon(24, 1.5, <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />);
+export const SearchIcon = icon(24, 1.5, <path d="m21 21-4.3-4.3M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />);
+export const ChevronLeftIcon = icon(24, 1.5, <path d="m15 18-6-6 6-6" />);
+export const ChevronRightIcon = icon(24, 1.5, <path d="m9 18 6-6-6-6" />);
+export const ChevronDownIcon = icon(24, 1.5, <path d="m6 9 6 6 6-6" />);
+
 export const SpeedIcon = icon(
   54,
   2.025,

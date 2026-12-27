@@ -5,15 +5,23 @@ import { MAX_FILE_BYTES, rejectReason } from "../files";
 import type { Attachment } from "../mail/send";
 
 const unzip = promisify(gunzip);
+const MAX_PREVIEW_BYTES = 200 * 1024;
 
 /** Error que se puede enseñar a quien envía el formulario. */
-export class RequestError extends Error {}
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+  }
+}
 
 /** Lee y comprueba lo que manda `sendRequest`. Devuelve `null` si lo ha rellenado un robot. */
 export async function receiveRequest<T>(
   request: Request,
   schema: z.ZodType<T>,
-): Promise<{ data: T; file?: Attachment } | null> {
+): Promise<{ data: T; file?: Attachment; preview?: Attachment } | null> {
   const form = await request.formData().catch(() => {
     throw new RequestError("No hemos recibido bien los datos. Vuelve a intentarlo.");
   });
@@ -37,7 +45,19 @@ export async function receiveRequest<T>(
       : received;
   const reason = rejectReason(upload.name, content.byteLength);
   if (reason) throw new RequestError(reason);
-  return { data: parsed.data, file: { filename: safeName(upload.name), content } };
+  return {
+    data: parsed.data,
+    file: { filename: safeName(upload.name), content },
+    preview: await readPreview(form.get("vista")),
+  };
+}
+
+/** Imagen de la pieza que hace el visor. Si no es un JPEG pequeño, se sigue sin ella. */
+async function readPreview(value: FormDataEntryValue | null): Promise<Attachment | undefined> {
+  if (!(value instanceof File) || value.size > MAX_PREVIEW_BYTES) return undefined;
+  const content = Buffer.from(await value.arrayBuffer());
+  const isJpeg = content.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+  return isJpeg ? { filename: "pieza.jpg", content, contentType: "image/jpeg" } : undefined;
 }
 
 function parseJson(value: FormDataEntryValue | null): unknown {
@@ -49,21 +69,29 @@ function parseJson(value: FormDataEntryValue | null): unknown {
 }
 
 /** Quita rutas y caracteres de control del nombre del archivo. */
-function safeName(name: string): string {
+export function safeName(name: string): string {
   return name.replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, "-").slice(-120);
 }
 
-/** Ejecuta el envío y convierte los errores en respuestas. */
-export async function respond(action: () => Promise<void>): Promise<Response> {
+/** Lee y comprueba un cuerpo en JSON. */
+export async function receiveJson<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+  const parsed = schema.safeParse(await request.json().catch(() => undefined));
+  if (parsed.success) return parsed.data;
+  console.warn("Petición rechazada:", z.prettifyError(parsed.error));
+  throw new RequestError("Revisa los datos.");
+}
+
+/** Ejecuta la acción, responde con lo que devuelva y convierte los errores en respuestas. */
+export async function respond(action: () => Promise<object | void>): Promise<Response> {
+  const headers = { "Cache-Control": "no-store" };
   try {
-    await action();
-    return Response.json({ ok: true });
+    return Response.json((await action()) ?? { ok: true }, { headers });
   } catch (error) {
-    if (error instanceof RequestError) return Response.json({ error: error.message }, { status: 400 });
-    console.error("No se ha podido enviar la solicitud:", error);
+    if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status, headers });
+    console.error("No se ha podido atender la petición:", error);
     return Response.json(
-      { error: "No hemos podido enviarlo. Vuelve a intentarlo en unos minutos o escríbenos por correo." },
-      { status: 500 },
+      { error: "Algo ha fallado por nuestra parte. Vuelve a intentarlo en unos minutos o escríbenos por correo." },
+      { status: 500, headers },
     );
   }
 }

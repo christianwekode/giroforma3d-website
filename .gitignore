@@ -4,6 +4,7 @@ out/
 coverage/
 .vercel/
 .correos/
+.datos/
 .env*
 !.env.example
 *.tsbuildinfo

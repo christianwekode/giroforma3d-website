@@ -10,6 +10,7 @@ import { formatDuration, formatGrams, formatSize, formatVolume } from "@/lib/for
 import { DEFAULT_OPTIONS, colorOf, unitOf, type PrintOptions } from "@/lib/options";
 import type { Pricing } from "@/lib/pricing/config";
 import { calculateQuote } from "@/lib/pricing/quote";
+import type { QuoteAnswer } from "@/lib/requests/schema";
 import type { SliceEstimate } from "@/lib/slicer/types";
 import { Dropzone } from "./dropzone";
 import { OptionsPanel } from "./options-panel";
@@ -37,14 +38,19 @@ export function Calculator({ pricing }: { pricing: Pricing }) {
     if (response.ok) await open(new File([await response.blob()], EXAMPLE));
   };
 
-  const onSent = () => {
+  const onSent = ({ path }: Partial<QuoteAnswer>) => {
     reset();
     setOptions(DEFAULT_OPTIONS);
     top.current?.scrollIntoView();
-    showToast(
-      "Solicitud enviada",
-      "Hemos recibido tu solicitud correctamente. En menos de 24 horas te contactaremos por correo.",
-    );
+    if (path) {
+      showToast(
+        "Hemos recibido tu solicitud",
+        "No hemos podido enviarte el correo. Guarda este enlace para ver tu pedido.",
+        { href: path, label: "Ver mi pedido" },
+      );
+    } else {
+      showToast("Te hemos enviado un correo", "Ábrelo para ver tu pedido y seguir su estado.");
+    }
   };
 
   const model = state.status === "ready" ? state.model : undefined;
@@ -104,7 +110,7 @@ interface ConfiguratorProps {
   progress?: number;
   dragging: boolean;
   onChooseFile: () => void;
-  onSent: () => void;
+  onSent: (answer: Partial<QuoteAnswer>) => void;
 }
 
 function Configurator(props: ConfiguratorProps) {
@@ -112,6 +118,10 @@ function Configurator(props: ConfiguratorProps) {
   const { finalEstimate, dragging, onChooseFile, onSent } = props;
   const priceBox = useRef<HTMLElement>(null);
   const boxBelow = useIsBelow(priceBox);
+  const snapshot = useRef<() => Promise<Blob | null>>(undefined);
+  const keepSnapshot = useCallback((take: () => Promise<Blob | null>) => {
+    snapshot.current = take;
+  }, []);
 
   const { pieces } = model.info;
   const unit = unitOf(pieces);
@@ -135,6 +145,8 @@ function Configurator(props: ConfiguratorProps) {
               color={colorOf(options.color).hex}
               bedSize={[pricing.buildVolume[0], pricing.buildVolume[1]]}
               label={model.file.name}
+              unsupported="Tu navegador no puede mostrar el modelo en 3D, pero el precio se calcula igual."
+              onReady={keepSnapshot}
             />
             <div className="absolute top-6 left-6 flex max-w-[calc(100%-48px)] items-center gap-3 rounded-full bg-white py-3 pr-5 pl-4">
               <FileIcon className="shrink-0" />
@@ -168,7 +180,13 @@ function Configurator(props: ConfiguratorProps) {
       </div>
 
       <PriceBox ref={priceBox} fileName={model.file.name} pieces={pieces} options={options} quote={quote} problem={problem} progress={progress}>
-        <RequestForm model={model} options={options} finalEstimate={finalEstimate} onSent={onSent} />
+        <RequestForm
+          model={model}
+          options={options}
+          finalEstimate={finalEstimate}
+          preview={async () => (await snapshot.current?.()) ?? undefined}
+          onSent={onSent}
+        />
       </PriceBox>
       <PriceBar visible={boxBelow} quote={quote} problem={problem} />
     </>

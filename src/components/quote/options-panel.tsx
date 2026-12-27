@@ -1,5 +1,6 @@
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { MinusIcon, PlusIcon } from "@/components/ui/icons";
+import { OptionCard, optionCard } from "@/components/ui/option-card";
 import {
   COLORS,
   FINISHES,
@@ -83,39 +84,6 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
   );
 }
 
-interface OptionCardProps {
-  name: string;
-  checked: boolean;
-  onSelect: () => void;
-  className?: string;
-  children: ReactNode;
-}
-
-const card =
-  "relative rounded-16 bg-surface p-4 outline-1 -outline-offset-1 outline-line transition-colors has-[input:checked]:bg-accent-soft has-[input:checked]:outline-2 has-[input:checked]:-outline-offset-2 has-[input:checked]:outline-accent";
-
-function OptionCard({ name, checked, onSelect, className = "gap-1", children }: OptionCardProps) {
-  return (
-    <label
-      className={`flex cursor-pointer flex-col hover:not-has-[input:checked]:bg-surface-strong has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 ${card} ${className}`}
-    >
-      <input type="radio" name={name} checked={checked} onChange={onSelect} className="sr-only" />
-      {children}
-      {checked && <Check />}
-    </label>
-  );
-}
-
-function Check() {
-  return (
-    <span aria-hidden className="absolute top-3 right-3 flex size-5 items-center justify-center rounded-full bg-accent">
-      <svg width="8" height="6" viewBox="0 0 8 6" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M.9 3.1 3 5.1 7.1.9" />
-      </svg>
-    </span>
-  );
-}
-
 function Swatch({ name, hex, checked, onSelect }: { name: string; hex: string; checked: boolean; onSelect: () => void }) {
   return (
     <label className="group relative flex size-11 cursor-pointer items-center justify-center rounded-full outline-3 -outline-offset-3 outline-transparent transition-[outline-color] hover:outline-line has-[input:checked]:outline-accent has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2">
@@ -173,7 +141,7 @@ interface CustomInfillProps {
 function CustomInfill({ active, value, onActivate, onChange }: CustomInfillProps) {
   const sliderId = useId();
   return (
-    <div className={`col-span-full flex flex-col gap-4 ${card} ${active ? "" : "hover:bg-surface-strong"}`}>
+    <div className={`col-span-full flex flex-col gap-4 ${optionCard} ${active ? "" : "hover:bg-surface-strong"}`}>
       <div className="flex items-center gap-4">
         <label className="relative flex flex-1 cursor-pointer items-center gap-4 rounded-10 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2">
           <input type="radio" name="relleno" checked={active} onChange={onActivate} className="sr-only" />

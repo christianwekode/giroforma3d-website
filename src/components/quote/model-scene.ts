@@ -6,6 +6,7 @@ import {
   Color,
   DirectionalLight,
   GridHelper,
+  Group,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
@@ -29,6 +30,9 @@ const START = new Vector3(-0.75, -1, 0.62).normalize();
 const MARGIN = 1.32;
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 3;
+/** Lado de la foto para los correos, en píxeles, y aire alrededor de la pieza. */
+const SNAPSHOT_SIZE = 288;
+const SNAPSHOT_MARGIN = 1.05;
 /** Suavizar las caras de una malla enorme bloquearía la página. */
 const MAX_SMOOTH_TRIANGLES = 120_000;
 
@@ -36,6 +40,7 @@ const MAX_SMOOTH_TRIANGLES = 120_000;
 export class ModelScene {
   private renderer: WebGLRenderer;
   private scene = new Scene();
+  private grids = new Group();
   private camera = new PerspectiveCamera(30);
   private controls: OrbitControls;
   private material = new MeshStandardMaterial({ roughness: 0.6, metalness: 0 });
@@ -107,6 +112,35 @@ export class ModelScene {
       const length = from.length() + (to.length() - from.length()) * t;
       return from.clone().normalize().lerp(START, t).setLength(length);
     }, animated);
+  }
+
+  /** Foto cuadrada de la pieza entera, desde la vista inicial. */
+  snapshot(): Promise<Blob | null> {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = SNAPSHOT_SIZE;
+    const context = canvas.getContext("2d")!;
+    const camera = new PerspectiveCamera(this.camera.fov, 1, this.camera.near, this.camera.far);
+    camera.up.copy(this.camera.up);
+    const distance = (this.radius * SNAPSHOT_MARGIN) / Math.sin((camera.fov * Math.PI) / 360);
+    camera.position.copy(START).setLength(distance).add(this.center);
+    camera.lookAt(this.center);
+
+    const { width, height } = this.renderer.domElement;
+    const side = Math.min(width, height);
+    // Se dibuja en el centro del visor y se copia antes de que el navegador llegue a enseñarlo.
+    camera.setViewOffset(side, side, (side - width) / 2, (side - height) / 2, width, height);
+    this.grids.visible = false;
+    this.renderer.render(this.scene, camera);
+    this.grids.visible = true;
+    context.fillStyle = "#ebebeb";
+    context.fillRect(0, 0, SNAPSHOT_SIZE, SNAPSHOT_SIZE);
+    context.drawImage(
+      this.renderer.domElement,
+      (width - side) / 2, (height - side) / 2, side, side,
+      0, 0, SNAPSHOT_SIZE, SNAPSHOT_SIZE,
+    );
+    this.render();
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
   }
 
   dispose() {
@@ -183,8 +217,9 @@ export class ModelScene {
       const grid = new GridHelper(side, side / GRID_CELL, 0xd3d3d3, 0xd3d3d3);
       grid.rotateX(Math.PI / 2);
       grid.position.set(spot.x, spot.y, -this.radius * 0.004);
-      this.scene.add(grid);
+      this.grids.add(grid);
     }
+    this.scene.add(this.grids);
   }
 
   private fitDistance() {
