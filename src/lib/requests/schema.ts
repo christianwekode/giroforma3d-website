@@ -9,19 +9,24 @@ const person = {
   email: z.email().max(200),
 };
 
+const printOptions = z.object({
+  material: z.enum(MATERIAL_IDS),
+  color: z.enum(COLOR_IDS),
+  finish: z.enum(FINISH_IDS),
+  infill: z.number().int().min(0).max(100),
+  quantity: z.number().int().min(1).max(MAX_QUANTITY),
+});
+
+/** Lo que cambia el peso y el tiempo de una pieza. */
+export const sliceRequestSchema = printOptions.pick({ material: true, finish: true, infill: true });
+
 const measure = z.number().finite().nonnegative().max(1e9);
 
 export const quoteRequestSchema = z.object({
   ...person,
   phone: line.pipe(z.string().max(40)),
   comments: z.string().trim().max(3000),
-  options: z.object({
-    material: z.enum(MATERIAL_IDS),
-    color: z.enum(COLOR_IDS),
-    finish: z.enum(FINISH_IDS),
-    infill: z.number().int().min(0).max(100),
-    quantity: z.number().int().min(1).max(MAX_QUANTITY),
-  }),
+  options: printOptions,
   /** Medidas de la pieza más grande en mm, volumen en mm³ y cuántas piezas trae el archivo. */
   model: z.object({
     size: z.tuple([measure, measure, measure]),

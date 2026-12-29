@@ -22,6 +22,8 @@ export interface PrintProfile {
 }
 
 export interface PrinterProfile {
+  /** Diámetro de la boquilla en mm. */
+  nozzle: number;
   firstLayerHeight: number;
   walls: number;
   outerWallWidth: number;
@@ -44,7 +46,7 @@ export interface PrinterProfile {
   overhangSpeeds: [number, number, number];
   supports: {
     enabled: boolean;
-    density: number;
+    /** mm/s */
     speed: number;
   };
   /** Corrección final por si la impresora real va más lenta o más rápida. */

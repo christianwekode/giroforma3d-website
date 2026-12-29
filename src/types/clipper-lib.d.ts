@@ -38,6 +38,9 @@ declare module "clipper-lib" {
     AddPaths(paths: Paths, type: PolyType, closed: boolean): boolean;
     Execute(op: ClipType, solution: Paths, subject: PolyFillType, clip: PolyFillType): boolean;
     static Area(path: Path): number;
+    static Orientation(path: Path): boolean;
+    /** 0 fuera, 1 dentro, -1 en el borde. */
+    static PointInPolygon(point: IntPoint, path: Path): number;
     static CleanPolygons(paths: Paths, distance: number): Paths;
   }
   export class ClipperOffset {

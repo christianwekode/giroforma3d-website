@@ -33,23 +33,23 @@ self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     return;
   }
 
-  const { id, infill, print, printer, material } = data;
+  const { infill, print, printer, material } = data;
   try {
     if (!beds.length) throw new Error("Todavía no hay modelo");
     let layers = sliced.get(print.layerHeight);
     if (!layers) {
-      send({ type: "progress", id, fraction: 0 });
+      send({ type: "progress", fraction: 0 });
       layers = beds.map((bed, i) =>
         sliceLayers(bed, print, printer, (fraction) =>
-          send({ type: "progress", id, fraction: (i + fraction) / beds.length }),
+          send({ type: "progress", fraction: (i + fraction) / beds.length }),
         ),
       );
       sliced.set(print.layerHeight, layers);
     }
     const estimates = layers.map((bed) => estimate(bed, infill, print, printer, material));
-    send({ type: "estimated", id, estimate: addUp(estimates) });
+    send({ type: "estimated", estimate: addUp(estimates) });
   } catch (error) {
     console.warn("No se ha podido laminar el modelo:", error);
-    send({ type: "failed", id });
+    send({ type: "failed" });
   }
 };

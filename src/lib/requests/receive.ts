@@ -17,16 +17,24 @@ export class RequestError extends Error {
   }
 }
 
+interface ReceivedForm<T> {
+  data: T;
+  file?: Attachment;
+  preview?: Attachment;
+}
+
 /** Lee y comprueba lo que manda `sendRequest`. Devuelve `null` si lo ha rellenado un robot. */
 export async function receiveRequest<T>(
   request: Request,
   schema: z.ZodType<T>,
-): Promise<{ data: T; file?: Attachment; preview?: Attachment } | null> {
+): Promise<ReceivedForm<T> | null> {
   const form = await request.formData().catch(() => {
     throw new RequestError("No hemos recibido bien los datos. Vuelve a intentarlo.");
   });
-  if (form.get("web")) return null;
+  return form.get("web") ? null : receiveForm(form, schema);
+}
 
+export async function receiveForm<T>(form: FormData, schema: z.ZodType<T>): Promise<ReceivedForm<T>> {
   const parsed = schema.safeParse(parseJson(form.get("datos")));
   if (!parsed.success) {
     console.warn("Solicitud rechazada:", z.prettifyError(parsed.error));

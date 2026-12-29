@@ -59,6 +59,46 @@ export function area(paths: Paths): number {
   return Math.abs(total) / AREA_SCALE;
 }
 
+/** Cuántas zonas separadas hay, sin contar sus huecos. */
+export function countPieces(paths: Paths): number {
+  return paths.reduce((count, path) => (ClipperLib.Clipper.Orientation(path) ? count + 1 : count), 0);
+}
+
+/** Separa las zonas, cada una con sus huecos. */
+export function splitPieces(paths: Paths): Paths[] {
+  if (countPieces(paths) < 2) return paths.length ? [paths] : [];
+  const pieces = paths.filter((path) => ClipperLib.Clipper.Orientation(path)).map((path) => [path]);
+  for (const path of paths) {
+    if (ClipperLib.Clipper.Orientation(path)) continue;
+    pieces.find(([outer]) => ClipperLib.Clipper.PointInPolygon(path[0], outer))?.push(path);
+  }
+  return pieces;
+}
+
+export interface Box {
+  left: number;
+  front: number;
+  right: number;
+  back: number;
+}
+
+/** Rectángulo que ocupan los contornos, en unidades de Clipper. */
+export function boxOf(paths: Paths): Box {
+  const box = { left: Infinity, front: Infinity, right: -Infinity, back: -Infinity };
+  for (const path of paths) {
+    for (const { X, Y } of path) {
+      if (X < box.left) box.left = X;
+      if (X > box.right) box.right = X;
+      if (Y < box.front) box.front = Y;
+      if (Y > box.back) box.back = Y;
+    }
+  }
+  return box;
+}
+
+export const touch = (a: Box, b: Box) =>
+  a.left <= b.right && b.left <= a.right && a.front <= b.back && b.front <= a.back;
+
 export function dropSmall(paths: Paths, minArea: number): Paths {
   return paths.filter((path) => Math.abs(ClipperLib.Clipper.Area(path)) / AREA_SCALE >= minArea);
 }
@@ -102,3 +142,6 @@ export function hatch(
     for (let i = 0; i + 1 < cuts.length; i += 2) emit(row, cuts[i], cuts[i + 1]);
   }
 }
+
+/** Ancho útil de una línea: la sección del hilo es un rectángulo con los lados redondeados. */
+export const lineSpacing = (width: number, height: number) => width - height * (1 - Math.PI / 4);

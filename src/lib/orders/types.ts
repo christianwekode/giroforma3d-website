@@ -87,10 +87,16 @@ export interface Model {
   pieces: number;
 }
 
+/** Peso y tiempo de una unidad. */
 export interface Estimate {
   grams: number;
   supportGrams: number;
   seconds: number;
+  /**
+   * Lo que tarda la impresora en prepararse para cada tanda, y cuántas unidades caben en una. Solo lo da el
+   * laminado en el servidor: el del navegador ya lleva el arranque dentro de `seconds`.
+   */
+  preparation?: { seconds: number; perBed: number };
 }
 
 /** El pedido tal como lo recibe el navegador. */

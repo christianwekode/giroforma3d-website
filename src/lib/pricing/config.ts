@@ -7,6 +7,8 @@ import type { MaterialProfile, PrinterProfile } from "../slicer/types";
  * con variables de entorno o con la clave `precios` de Vercel Global Config (ver README).
  */
 export const DEFAULT_CONFIG = {
+  /** Quién calcula el peso y el tiempo: "local", el navegador, o "servidor", el propio Bambu Studio. */
+  laminado: "local",
   materiales: {
     PLA: { precioKg: 40, densidad: 1.26, caudalMaximo: 21, segundosMinimosPorCapa: 4, factorFlujo: 0.98 },
     PETG: { precioKg: 45, densidad: 1.25, caudalMaximo: 15, segundosMinimosPorCapa: 12, factorFlujo: 0.95 },
@@ -46,6 +48,7 @@ const material = z.object({
 });
 
 const configSchema = z.object({
+  laminado: z.enum(["local", "servidor"]),
   materiales: z.object({ PLA: material, PETG: material }),
   precioHora: amount,
   preparacion: amount,
@@ -101,6 +104,9 @@ function fromEnv(env: Record<string, string | undefined>): Record<string, unknow
     for (const key of path.slice(0, -1)) target = (target[key] ??= {}) as Record<string, unknown>;
     target[path[path.length - 1]] = value;
   }
+  const slicing = env.LAMINADO?.trim().toLowerCase();
+  if (slicing === "local" || slicing === "servidor") out.laminado = slicing;
+  else if (slicing) console.error(`LAMINADO solo puede ser "local" o "servidor", no "${slicing}". Se ignora.`);
   return out;
 }
 
@@ -116,6 +122,8 @@ function merge(base: unknown, extra: unknown): unknown {
 
 /** Lo que necesita el navegador para calcular. Las tarifas ya llevan el margen incluido. */
 export interface Pricing {
+  /** Si es `true`, el peso y el tiempo se piden al servidor. */
+  serverSlicing: boolean;
   materials: Record<MaterialId, { perGram: number; profile: MaterialProfile }>;
   perHour: number;
   setup: number;
@@ -140,6 +148,7 @@ export function toPricing(config: Config): Pricing {
     }),
   ) as Pricing["materials"];
   return {
+    serverSlicing: config.laminado === "servidor",
     materials,
     perHour: config.precioHora * margin,
     setup: config.preparacion * margin,
@@ -156,6 +165,7 @@ export function toPricing(config: Config): Pricing {
 
 /** Bambu Lab P2S con boquilla de 0,4 mm, ajustada comparando con lo que calcula Bambu Studio. */
 export const P2S: PrinterProfile = {
+  nozzle: 0.4,
   firstLayerHeight: 0.2,
   walls: 2,
   outerWallWidth: 0.42,
@@ -164,14 +174,13 @@ export const P2S: PrinterProfile = {
   jerk: 9,
   firstLayerSpeed: 50,
   firstLayerInfillSpeed: 105,
-  travelSpeed: 600,
+  travelSpeed: 1000,
   travelAcceleration: 10_000,
-  retractionSeconds: 0.2,
-  startSeconds: 60,
+  retractionSeconds: 0.155,
+  startSeconds: 10,
   startGrams: 0.15,
   bridgeSpeed: 50,
   overhangSpeeds: [50, 30, 10],
-  // Densidad y velocidad equivalentes de los soportes en árbol, con sus paredes y viajes ya contados.
-  supports: { enabled: true, density: 0.6, speed: 25 },
+  supports: { enabled: true, speed: 150 },
   timeFactor: 1,
 };

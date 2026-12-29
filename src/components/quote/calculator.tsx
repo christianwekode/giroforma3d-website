@@ -8,10 +8,10 @@ import { useModel, type OpenModel } from "@/lib/calculator/use-model";
 import { ACCEPT, formatBytes } from "@/lib/files";
 import { formatDuration, formatGrams, formatSize, formatVolume } from "@/lib/format";
 import { DEFAULT_OPTIONS, colorOf, unitOf, type PrintOptions } from "@/lib/options";
+import type { Estimate } from "@/lib/orders/types";
 import type { Pricing } from "@/lib/pricing/config";
-import { calculateQuote } from "@/lib/pricing/quote";
+import { calculateQuote, printSeconds } from "@/lib/pricing/quote";
 import type { QuoteAnswer } from "@/lib/requests/schema";
-import type { SliceEstimate } from "@/lib/slicer/types";
 import { Dropzone } from "./dropzone";
 import { OptionsPanel } from "./options-panel";
 import { PriceBar } from "./price-bar";
@@ -26,7 +26,7 @@ const SUSPICIOUS_SIZE = 3;
 
 export function Calculator({ pricing }: { pricing: Pricing }) {
   const [options, setOptions] = useState<PrintOptions>(DEFAULT_OPTIONS);
-  const { state, open, reset, finalEstimate, estimate, failed, progress } = useModel(options, pricing);
+  const { state, open, reset, finalEstimate, estimate, problem, progress, retry } = useModel(options, pricing);
   const input = useRef<HTMLInputElement>(null);
   const top = useRef<HTMLElement>(null);
   const dragging = useFileDrop(open);
@@ -54,6 +54,7 @@ export function Calculator({ pricing }: { pricing: Pricing }) {
   };
 
   const model = state.status === "ready" ? state.model : undefined;
+  const soon = pricing.serverSlicing ? "en unos segundos" : "al momento";
 
   return (
     <section ref={top} data-ready={model && ""} className="peer flex flex-col gap-6 tablet:gap-8 desktop:gap-10">
@@ -61,8 +62,8 @@ export function Calculator({ pricing }: { pricing: Pricing }) {
         <h1 className="type-h1">Calcula tu presupuesto</h1>
         <p className="type-body text-muted">
           {model
-            ? "Cambia las opciones y el precio se actualiza al momento."
-            : "Sube tu modelo, elige cómo lo quieres y verás un precio aproximado al momento."}
+            ? `Cambia las opciones y el precio se actualiza ${soon}.`
+            : `Sube tu modelo, elige cómo lo quieres y verás un precio aproximado ${soon}.`}
         </p>
       </div>
 
@@ -86,8 +87,9 @@ export function Calculator({ pricing }: { pricing: Pricing }) {
           pricing={pricing}
           estimate={estimate}
           finalEstimate={finalEstimate}
-          failed={failed}
+          problem={problem}
           progress={progress}
+          onRetry={retry}
           dragging={dragging}
           onChooseFile={chooseFile}
           onSent={onSent}
@@ -104,17 +106,19 @@ interface ConfiguratorProps {
   options: PrintOptions;
   onChange: (change: Partial<PrintOptions>) => void;
   pricing: Pricing;
-  estimate?: SliceEstimate;
-  finalEstimate: () => Promise<SliceEstimate | undefined>;
-  failed: boolean;
-  progress?: number;
+  estimate?: Estimate;
+  finalEstimate: () => Promise<Estimate | undefined>;
+  /** Por qué no se ha podido calcular. */
+  problem?: string;
+  progress?: number | null;
+  onRetry?: () => void;
   dragging: boolean;
   onChooseFile: () => void;
   onSent: (answer: Partial<QuoteAnswer>) => void;
 }
 
 function Configurator(props: ConfiguratorProps) {
-  const { model, options, onChange, pricing, estimate, failed, progress } = props;
+  const { model, options, onChange, pricing, estimate, progress, onRetry } = props;
   const { finalEstimate, dragging, onChooseFile, onSent } = props;
   const priceBox = useRef<HTMLElement>(null);
   const boxBelow = useIsBelow(priceBox);
@@ -127,10 +131,9 @@ function Configurator(props: ConfiguratorProps) {
   const unit = unitOf(pieces);
   const problem = !model.fits
     ? `${pieces > 1 ? "Una de las piezas" : "La pieza"} no cabe entera en nuestra impresora (${formatSize(pricing.buildVolume)}). Envíanos la solicitud y te decimos si se puede hacer en partes y cuánto costaría.`
-    : failed
-      ? "No hemos podido calcular este modelo. Envíanos la solicitud y lo revisamos a mano."
-      : undefined;
+    : props.problem;
   const quote = estimate && !problem ? calculateQuote(estimate, options, pricing) : undefined;
+  const updating = progress !== undefined;
   const tiny = Math.max(...model.info.size) < SUSPICIOUS_SIZE;
 
   return (
@@ -160,8 +163,8 @@ function Configurator(props: ConfiguratorProps) {
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 tablet:grid-cols-4 tablet:gap-6">
             <Spec label={pieces > 1 ? "Pieza más grande" : "Medidas"} value={formatSize(model.info.size)} />
             <Spec label="Volumen" value={formatVolume(model.info.volume)} />
-            <Spec label={`Peso por ${unit}`} value={quote ? formatGrams(estimate!.grams) : "-"} />
-            <Spec label={`Tiempo por ${unit}`} value={quote ? formatDuration(estimate!.seconds) : "-"} />
+            <Spec label={`Peso por ${unit}`} value={quote ? formatGrams(estimate!.grams) : "-"} updating={updating} />
+            <Spec label={`Tiempo por ${unit}`} value={quote ? formatDuration(printSeconds(estimate!, 1)) : "-"} updating={updating} />
           </dl>
           {pieces > 1 && (
             <p className="type-body text-muted">
@@ -179,7 +182,16 @@ function Configurator(props: ConfiguratorProps) {
         <OptionsPanel pieces={pieces} options={options} onChange={onChange} />
       </div>
 
-      <PriceBox ref={priceBox} fileName={model.file.name} pieces={pieces} options={options} quote={quote} problem={problem} progress={progress}>
+      <PriceBox
+        ref={priceBox}
+        fileName={model.file.name}
+        pieces={pieces}
+        options={options}
+        quote={quote}
+        problem={problem}
+        progress={progress}
+        onRetry={props.problem && model.fits ? onRetry : undefined}
+      >
         <RequestForm
           model={model}
           options={options}
@@ -188,16 +200,16 @@ function Configurator(props: ConfiguratorProps) {
           onSent={onSent}
         />
       </PriceBox>
-      <PriceBar visible={boxBelow} quote={quote} problem={problem} />
+      <PriceBar visible={boxBelow} quote={quote} problem={problem} updating={updating} />
     </>
   );
 }
 
-function Spec({ label, value }: { label: string; value: string }) {
+function Spec({ label, value, updating }: { label: string; value: string; updating?: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <dt className="type-note text-muted">{label}</dt>
-      <dd className="type-label">{value}</dd>
+      <dd className={`type-label transition-opacity ${updating ? "opacity-50" : ""}`}>{value}</dd>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import { textLink } from "@/components/ui/button";
 import { formatDays, formatDuration, formatEuros, formatGrams } from "@/lib/format";
 import { describeOptions, describeQuantity, unitOf, type PrintOptions } from "@/lib/options";
 import type { Quote } from "@/lib/pricing/quote";
@@ -12,12 +13,13 @@ interface PriceBoxProps {
   quote?: Quote;
   /** Por qué no hay precio automático. */
   problem?: string;
-  /** Avance del laminado, de 0 a 1. */
-  progress?: number;
+  /** Avance del laminado, de 0 a 1. Es `null` si está en marcha pero no se sabe cuánto lleva. */
+  progress?: number | null;
+  onRetry?: () => void;
   children: ReactNode;
 }
 
-export function PriceBox({ ref, fileName, pieces, options, quote, problem, progress, children }: PriceBoxProps) {
+export function PriceBox({ ref, fileName, pieces, options, quote, problem, progress, onRetry, children }: PriceBoxProps) {
   const summary = (
     <>
       <p className="type-label break-words">
@@ -38,7 +40,18 @@ export function PriceBox({ ref, fileName, pieces, options, quote, problem, progr
         <div aria-live="polite" className="shrink-0 border-line max-desktop:border-b max-desktop:pb-6 desktop:min-w-[238px] desktop:border-r desktop:py-1 desktop:pr-8">
           <Price pieces={pieces} quote={quote} problem={problem} progress={progress} />
         </div>
-        {quote ? <Breakdown quote={quote} options={options} /> : <p className="type-body flex-1 text-muted">{problem}</p>}
+        {quote ? (
+          <Breakdown quote={quote} options={options} updating={progress !== undefined} />
+        ) : (
+          <div className="flex flex-1 flex-col items-start gap-3">
+            <p className="type-body text-muted">{problem}</p>
+            {onRetry && (
+              <button type="button" onClick={onRetry} className={textLink}>
+                Volver a intentarlo
+              </button>
+            )}
+          </div>
+        )}
         <div className="hidden w-[340px] shrink-0 flex-col gap-1 desktop:flex">{summary}</div>
       </div>
 
@@ -70,10 +83,14 @@ function Price({ pieces, quote, problem, progress }: Pick<PriceBoxProps, "pieces
       <>
         <p className="type-body text-muted">Calculando el precio</p>
         <div className="mt-5 mb-6 h-1.5 w-full max-w-60 overflow-hidden rounded-full bg-line">
-          <div
-            className="h-full rounded-full bg-inverse-strong transition-[width] duration-200"
-            style={{ width: `${Math.round((progress ?? 0) * 100)}%` }}
-          />
+          {progress === null ? (
+            <div className="h-full w-2/5 animate-loading rounded-full bg-inverse-strong" />
+          ) : (
+            <div
+              className="h-full rounded-full bg-inverse-strong transition-[width] duration-200"
+              style={{ width: `${Math.round((progress ?? 0) * 100)}%` }}
+            />
+          )}
         </div>
         <p className="type-body text-muted">{pieces > 1 ? "Laminando tus piezas" : "Laminando tu pieza"}</p>
       </>
@@ -81,7 +98,7 @@ function Price({ pieces, quote, problem, progress }: Pick<PriceBoxProps, "pieces
   }
   return (
     <div className={`transition-opacity ${progress === undefined ? "" : "opacity-50"}`}>
-      <p className="type-body text-muted">Precio aproximado</p>
+      <p className="type-body text-muted">{progress === null ? "Actualizando el precio" : "Precio aproximado"}</p>
       <div className="flex items-baseline justify-between gap-4 desktop:flex-col desktop:gap-0">
         <p className="type-h1 whitespace-nowrap">{formatEuros(quote.total)}</p>
         <p className="type-body whitespace-nowrap text-muted">{formatEuros(quote.perUnit)} por {unitOf(pieces)}</p>
@@ -90,7 +107,7 @@ function Price({ pieces, quote, problem, progress }: Pick<PriceBoxProps, "pieces
   );
 }
 
-function Breakdown({ quote, options }: { quote: Quote; options: PrintOptions }) {
+function Breakdown({ quote, options, updating }: { quote: Quote; options: PrintOptions; updating: boolean }) {
   const lines = [
     [`Material, ${formatGrams(quote.grams)} de ${options.material}`, formatEuros(quote.material)],
     [`Impresión, ${formatDuration(quote.seconds)}`, formatEuros(quote.printing)],
@@ -98,7 +115,7 @@ function Breakdown({ quote, options }: { quote: Quote; options: PrintOptions }) 
     ...(quote.minimumExtra ? [["Hasta el pedido mínimo", formatEuros(quote.minimumExtra)]] : []),
   ];
   return (
-    <dl className="type-body flex flex-1 flex-col gap-3">
+    <dl className={`type-body flex flex-1 flex-col gap-3 transition-opacity ${updating ? "opacity-50" : ""}`}>
       {lines.map(([label, value]) => (
         <Line key={label} label={label} value={value} />
       ))}
