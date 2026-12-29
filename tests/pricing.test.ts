@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildConfig, toPricing } from "@/lib/pricing/config";
-import { calculateQuote } from "@/lib/pricing/quote";
+import { calculateQuote, printSeconds } from "@/lib/pricing/quote";
 
 const piece = { grams: 42, seconds: 2 * 3600 + 50 * 60 };
 
@@ -20,6 +20,14 @@ describe("precio", () => {
     const ten = calculateQuote(piece, { material: "PLA", quantity: 10 }, pricing);
     expect(ten.setup).toBe(one.setup);
     expect(ten.perUnit).toBeLessThan(one.perUnit);
+  });
+
+  it("cuenta la preparación de la impresora una vez por tanda", () => {
+    const unit = { grams: 4, seconds: 500, preparation: { seconds: 440, perBed: 10 } };
+    const seconds = (quantity: number) => printSeconds(unit, quantity);
+    expect([1, 10, 11].map(seconds)).toEqual([940, 5440, 6380]);
+    const quote = calculateQuote(unit, { material: "PLA", quantity: 10 }, toPricing(buildConfig({})));
+    expect(quote).toMatchObject({ seconds: 5440, printing: 2.27 });
   });
 
   it("llega al pedido mínimo", () => {
@@ -56,5 +64,13 @@ describe("configuración", () => {
     expect(buildConfig({ PRECIO_HORA: "-1" }).precioHora).toBe(1.5);
     expect(buildConfig({ PRECIO_HORA: "2" }, { precioHora: "caro" }).precioHora).toBe(2);
     expect(buildConfig({}, "texto").precioHora).toBe(1.5);
+  });
+
+  it("lamina en el navegador salvo que se pida el servidor", () => {
+    expect(toPricing(buildConfig({})).serverSlicing).toBe(false);
+    expect(toPricing(buildConfig({ LAMINADO: "local" })).serverSlicing).toBe(false);
+    expect(toPricing(buildConfig({ LAMINADO: " Servidor " })).serverSlicing).toBe(true);
+    expect(toPricing(buildConfig({ LAMINADO: "nube" })).serverSlicing).toBe(false);
+    expect(toPricing(buildConfig({ LAMINADO: "servidor" }, { laminado: "local" })).serverSlicing).toBe(false);
   });
 });

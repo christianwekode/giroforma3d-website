@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { SliceOptions } from "../bambu/job";
 import { rejectReason } from "../files";
 import type { Layout } from "../mesh/layout";
-import { FINISHES, type FinishId, type MaterialId } from "../options";
+import { FINISHES } from "../options";
 import type { Pricing } from "../pricing/config";
-import type { SliceEstimate } from "../slicer/types";
-import type { WorkerRequest, WorkerResponse } from "./messages";
+import { CANNOT_CALCULATE, type WorkerRequest, type WorkerResponse } from "./messages";
+import { EstimateQueue, type Outcome } from "./queue";
+import { serverSlicer } from "./server-slicer";
 
 export interface OpenModel extends Layout {
   file: File;
@@ -18,60 +20,38 @@ export type ModelState =
   | { status: "error"; reason: string }
   | { status: "ready"; model: OpenModel };
 
-type EstimateRequest = Extract<WorkerRequest, { type: "estimate" }>;
-
-interface Result {
-  estimate?: SliceEstimate;
-  failed: boolean;
-  /** Avance del laminado, de 0 a 1, mientras se calcula. */
-  progress?: number;
+interface Result extends Outcome {
+  /** Avance mientras se calcula, de 0 a 1. Es `null` si no se sabe, porque lo hace el servidor. */
+  progress?: number | null;
 }
 
 const UNREADABLE = "Comprueba que se abre bien en tu programa y que no está vacío.";
 
 /** Abre el archivo y mantiene al día el tiempo y el peso según las opciones elegidas. */
-export function useModel(options: { material: MaterialId; finish: FinishId; infill: number }, pricing: Pricing) {
+export function useModel({ material, finish, infill }: SliceOptions, pricing: Pricing) {
   const [state, setState] = useState<ModelState>({ status: "empty" });
-  const [result, setResult] = useState<Result>({ failed: false });
+  const [result, setResult] = useState<Result>({});
   const worker = useRef<Worker | null>(null);
-  const running = useRef<EstimateRequest | null>(null);
-  const waiting = useRef<EstimateRequest | null>(null);
-  const nextId = useRef(0);
-  const latest = useRef<SliceEstimate>(undefined);
-  const listeners = useRef<((estimate?: SliceEstimate) => void)[]>([]);
-
-  const settle = useCallback((estimate?: SliceEstimate) => {
-    latest.current = estimate;
-    for (const listener of listeners.current.splice(0)) listener(estimate);
-  }, []);
-
-  /** Espera al cálculo en marcha. Devuelve `undefined` si no se ha podido calcular. */
-  const finalEstimate = useCallback(
-    () =>
-      running.current
-        ? new Promise<SliceEstimate | undefined>((resolve) => listeners.current.push(resolve))
-        : Promise.resolve(latest.current),
-    [],
-  );
+  const queue = useRef<EstimateQueue | null>(null);
 
   const stop = useCallback(() => {
     worker.current?.terminate();
-    worker.current = running.current = waiting.current = null;
-    settle();
-  }, [settle]);
+    queue.current?.stop();
+    worker.current = queue.current = null;
+  }, []);
 
   useEffect(() => stop, [stop]);
 
   const reset = useCallback(() => {
     stop();
     setState({ status: "empty" });
-    setResult({ failed: false });
+    setResult({});
   }, [stop]);
 
   const open = useCallback(
     async (file: File) => {
       stop();
-      setResult({ failed: false });
+      setResult({});
       const reason = rejectReason(file.name, file.size);
       if (reason) return setState({ status: "error", reason });
       setState({ status: "reading", name: file.name });
@@ -79,6 +59,39 @@ export function useModel(options: { material: MaterialId; finish: FinishId; infi
       const current = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
       worker.current = current;
       const fail = () => worker.current === current && setState({ status: "error", reason: UNREADABLE });
+      let answer: (outcome: Outcome) => void = () => {};
+
+      const sliceHere = (options: SliceOptions) =>
+        new Promise<Outcome>((resolve) => {
+          answer = resolve;
+          const request: WorkerRequest = {
+            type: "estimate",
+            infill: options.infill,
+            print: FINISHES[options.finish].print,
+            printer: pricing.printer,
+            material: pricing.materials[options.material].profile,
+          };
+          current.postMessage(request);
+        });
+      const sliceThere = serverSlicer(file, () =>
+        setResult(({ estimate }) => ({ estimate, progress: null })),
+      );
+      let onServer = pricing.serverSlicing;
+
+      queue.current = new EstimateQueue(
+        async (options, outdated) => {
+          const outcome = onServer ? await sliceThere(options, outdated) : undefined;
+          onServer = outcome !== undefined;
+          return outcome ?? sliceHere(options);
+        },
+        ({ estimate, problem }, busy) =>
+          setResult((previous) => ({
+            estimate: estimate ?? previous.estimate,
+            problem,
+            progress: busy ? previous.progress : undefined,
+          })),
+      );
+
       current.onerror = fail;
       current.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
         switch (data.type) {
@@ -92,16 +105,10 @@ export function useModel(options: { material: MaterialId; finish: FinishId; infi
             setResult((previous) => ({ ...previous, progress: data.fraction }));
             break;
           case "estimated":
+            answer({ estimate: data.estimate });
+            break;
           case "failed":
-            running.current = waiting.current;
-            waiting.current = null;
-            if (running.current) current.postMessage(running.current);
-            else settle(data.type === "estimated" ? data.estimate : undefined);
-            setResult((previous) => ({
-              estimate: data.type === "estimated" ? data.estimate : previous.estimate,
-              failed: data.type === "failed",
-              progress: running.current ? previous.progress : undefined,
-            }));
+            answer({ problem: CANNOT_CALCULATE });
             break;
         }
       };
@@ -113,29 +120,21 @@ export function useModel(options: { material: MaterialId; finish: FinishId; infi
         fail();
       }
     },
-    [pricing.buildVolume, settle, stop],
+    [pricing, stop],
   );
 
+  const fits = state.status === "ready" && state.model.fits;
   const model = state.status === "ready" ? state.model : undefined;
-  const { material, finish, infill } = options;
+
+  const calculate = useCallback(() => void queue.current?.add({ material, finish, infill }), [material, finish, infill]);
 
   useEffect(() => {
-    if (!model?.fits || !worker.current) return;
-    const request: EstimateRequest = {
-      type: "estimate",
-      id: nextId.current++,
-      infill,
-      print: FINISHES[finish].print,
-      printer: pricing.printer,
-      material: pricing.materials[material].profile,
-    };
-    // Si aún está calculando, solo interesa la última opción elegida.
-    if (running.current) waiting.current = request;
-    else {
-      running.current = request;
-      worker.current.postMessage(request);
-    }
-  }, [model, material, finish, infill, pricing]);
+    if (model && fits) calculate();
+  }, [model, fits, calculate]);
 
-  return { state, open, reset, finalEstimate, ...result };
+  /** Espera al cálculo en marcha. Devuelve `undefined` si no se ha podido calcular. */
+  const finalEstimate = useCallback(async () => queue.current?.final(), []);
+
+  // Un fallo del servidor puede ser pasajero. En el navegador, repetirlo daría lo mismo.
+  return { state, open, reset, finalEstimate, retry: pricing.serverSlicing ? calculate : undefined, ...result };
 }

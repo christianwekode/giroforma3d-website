@@ -2,6 +2,8 @@ import { strFromU8, unzipSync } from "fflate";
 import type { Triangles } from "../slicer/types";
 
 const MAX_UNZIPPED = 300 * 1024 * 1024;
+/** Un archivo pequeño puede repetir la misma pieza muchas veces hasta llenar la memoria. */
+const MAX_TRIANGLES = 4_000_000;
 
 const UNITS: Record<string, number> = {
   micron: 0.001,
@@ -21,9 +23,17 @@ interface Reference {
   transform?: Transform;
 }
 
+interface ModelObject {
+  /** `false` en soportes y en los bloques que solo marcan una zona con otros ajustes o un hueco. */
+  printed: boolean;
+  vertices: number[];
+  triangles: number[];
+  parts: Reference[];
+}
+
 interface Model {
   unit: number;
-  objects: Map<string, { support: boolean; vertices: number[]; triangles: number[]; parts: Reference[] }>;
+  objects: Map<string, ModelObject>;
   items: Reference[];
 }
 
@@ -54,9 +64,12 @@ export function parse3mf(buffer: ArrayBuffer): Triangles[] {
   if (!main) throw new Error("3MF sin modelo");
 
   const root = load(`/${main}`);
+  let count = 0;
   const place = (out: number[], reference: Reference, transforms: Transform[], depth: number) => {
     const object = load(reference.path).objects.get(reference.id);
-    if (!object || object.support || depth > 16) return;
+    if (!object?.printed || depth > 16) return;
+    count += object.triangles.length / 3;
+    if (count > MAX_TRIANGLES) throw new Error("3MF demasiado grande");
     const chain = reference.transform ? [reference.transform, ...transforms] : transforms;
     for (const index of object.triangles) {
       let x = object.vertices[index * 3];
@@ -82,7 +95,7 @@ export function parse3mf(buffer: ArrayBuffer): Triangles[] {
 
 function readModel(xml: string, path: string): Model {
   const model: Model = { unit: 1, objects: new Map(), items: [] };
-  let current: { support: boolean; vertices: number[]; triangles: number[]; parts: Reference[] } | undefined;
+  let current: ModelObject | undefined;
   const tag = /<(?:\w+:)?(model|object|vertex|triangle|component|item)\s([^>]*)>/g;
   for (let match = tag.exec(xml); match; match = tag.exec(xml)) {
     const attributes = match[2];
@@ -103,7 +116,7 @@ function readModel(xml: string, path: string): Model {
         break;
       case "object":
         current = {
-          support: /support/i.test(attribute(attributes, "type") ?? ""),
+          printed: !/support|other/i.test(attribute(attributes, "type") ?? ""),
           vertices: [],
           triangles: [],
           parts: [],

@@ -10,6 +10,9 @@ export const metadata: Metadata = {
   description: "Sube tu modelo en STL, OBJ, 3MF o STEP y verás al momento cuánto cuesta imprimirlo.",
 };
 
+/** Lo que puede tardar el laminado en el servidor, si está activado. */
+export const maxDuration = 300;
+
 export default async function QuotePage() {
   // Los precios se leen en cada visita, así los cambios se ven sin volver a desplegar.
   await connection();

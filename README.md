@@ -1,8 +1,8 @@
 # Giroforma3D
 
-Web de impresión 3D por encargo, con una calculadora que lamina el archivo en el navegador y da un precio aproximado, y una zona de pedidos para seguir cada encargo desde la solicitud hasta la entrega.
+Web de impresión 3D por encargo, con una calculadora que lamina el archivo (en el navegador o con Bambu Studio en el servidor) y da un precio aproximado, y una zona de pedidos para seguir cada encargo desde la solicitud hasta la entrega.
 
-Next.js 16, React 19, Tailwind 4 y three.js. Hace falta Node 20.9 o superior y pnpm.
+Next.js 16, React 19, Tailwind 4 y three.js. Hace falta Node 20.9 o superior y pnpm. Para laminar en Vercel, el proyecto tiene que usar Node 22 o superior.
 
 ```bash
 pnpm install
@@ -17,7 +17,7 @@ pnpm dev        # http://localhost:3000
 
 ## Cómo se calcula el precio
 
-1. El navegador lee el archivo (STL, OBJ, 3MF o STEP) y lo lamina capa a capa en segundo plano: paredes, relleno, capas macizas, puentes y soportes.
+1. Se lee el archivo (STL, OBJ, 3MF o STEP) y se lamina capa a capa: paredes, relleno, capas macizas, puentes y soportes. Lo hace el navegador o el servidor, según [lo que elijas](#elegir-quién-lamina).
 2. Del laminado salen el **peso** y el **tiempo** de cada pieza.
 3. Con las tarifas:
 
@@ -29,7 +29,50 @@ El margen se aplica a los tres sumandos y, si el total no llega al pedido mínim
 
 Si el archivo trae varias piezas (varias bandejas, un conjunto montado o un STL con cosas sueltas), se separan, se apoyan en la base y se colocan juntas. Si no caben en una tanda, se reparten en varias y se suman. El precio es el de todo el archivo, que en la web se llama "juego".
 
-El laminado imita a una Bambu Lab P2S con boquilla de 0,4 mm y los perfiles de Bambu Studio 0,24 mm Standard (Rápido), 0,20 mm Standard (Estándar) y 0,12 mm High Quality (Fino). En 86 comparaciones con Bambu Studio se desvía de media un 5 % en tiempo y un 2 % en peso. Si tu máquina tarda más o menos, cambia `FACTOR_TIEMPO`. Las piezas que no caben en la impresora no llevan precio: salen como "A consultar" y se pueden solicitar igual.
+La impresora es una Bambu Lab P2S con boquilla de 0,4 mm y los perfiles de Bambu Studio 0,24 mm Standard (Rápido), 0,20 mm Standard (Estándar) y 0,12 mm High Quality (Fino). Si tu máquina tarda más o menos, cambia `FACTOR_TIEMPO`. Las piezas que no caben en la impresora no llevan precio: salen como "A consultar" y se pueden solicitar igual.
+
+Cuentan las opciones elegidas en la web, no las que traiga un 3MF guardadas de Bambu Studio, como la altura de capa o el tipo de relleno. Los bloques auxiliares que solo marcan una zona no se cuentan como pieza.
+
+## Elegir quién lamina
+
+Se elige con la variable de entorno `LAMINADO`:
+
+| | `local` (por defecto) | `servidor` |
+| --- | --- | --- |
+| Quién lamina | El navegador del visitante, con un laminador propio | Bambu Studio 2.09.02.65, sin modificar, en Vercel Sandbox |
+| Resultado | Aproximado. En 235 comparaciones con Bambu Studio 2.09 se desvía de media un 4 % en tiempo de impresión y un 2 % en peso; en la peor, un 16 % y un 8 % | El de Bambu Studio |
+| Preparación de la máquina | No la cuenta: son unos 7 minutos por tanda | La cuenta, una vez por tanda |
+| Espera | Al momento; entre 10 y 20 segundos en figuras muy detalladas | Unos segundos. Repetir un cálculo es inmediato |
+| El archivo | No sale del navegador hasta que se envía la solicitud | Se sube para calcular el precio y no se guarda. La página de privacidad lo dice |
+
+En Vercel, los cambios en las variables de entorno se aplican al volver a desplegar. Para cambiarlo al instante, pon `"laminado": "servidor"` o `"laminado": "local"` en la clave `precios` de [Global Config](#vercel-global-config), que manda sobre la variable.
+
+Con `servidor`, el precio de cada solicitud sale siempre de Bambu Studio, no de lo que mande el navegador. Si Bambu Studio falla, no se usa el otro laminador: sale "A consultar", con un botón para volver a intentarlo, y la solicitud se puede enviar igual. Quien ya tuviera la página abierta al cambiar de modo no pierde lo que estaba haciendo.
+
+### Preparar Vercel para `servidor`
+
+Hay que hacerlo una vez, y repetirlo al cambiar de versión de Bambu Studio. Hacen falta Docker y el programa de Vercel (`pnpm add -g vercel`). Desde la carpeta del proyecto:
+
+```bash
+vercel link
+vercel vcr login docker
+vercel vcr build docker laminador laminador:2.09.02.65 --push
+```
+
+Sube la imagen de `laminador/` al registro del proyecto (unos 350 MB). Vercel tarda un poco en prepararla: espera a que salga como `Ready`. Después, pon `LAMINADO=servidor` y vuelve a desplegar. No hacen falta claves: la web se identifica sola dentro de Vercel.
+
+Cada cálculo arranca un equipo aislado y sin internet, con 4 CPU y 8 GB, y lo borra al terminar. El plan gratuito de Vercel incluye 5 horas de CPU y 5.000 arranques al mes; si se agotan, no cobra más, pero los precios salen como "A consultar" hasta que pasan 30 días desde el primer uso. Cada visitante puede pedir 60 cálculos nuevos por hora (`src/lib/bambu/slice.ts`).
+
+### Probarlo en tu ordenador
+
+Pon `LAMINADO=servidor` en `.env.local`. Se usa el Bambu Studio de Aplicaciones o el de `BAMBU_STUDIO`, y tiene que ser la versión 2.09.02.65: con otra, los perfiles no coinciden y falla.
+
+### Cambiar de versión de Bambu Studio
+
+1. En `laminador/Dockerfile`, cambia la dirección de la descarga y su suma `sha256`. Las dos están en la página de versiones de Bambu Studio en GitHub.
+2. Pon la misma versión en `ENGINE_VERSION`, en `src/lib/bambu/engine.ts`.
+3. Genera los perfiles con los de esa versión: `node laminador/perfiles.mjs CARPETA`, donde `CARPETA` es `resources/profiles` del programa.
+4. Vuelve a subir la imagen con la etiqueta nueva y despliega.
 
 ## Cambiar los precios
 
@@ -50,10 +93,11 @@ Están todas en [`.env.example`](.env.example). En local, cópialo como `.env.lo
 | `PLAZO_DIAS_BASE` | 1 | Días laborables que se suman siempre |
 | `PLAZO_HORAS_POR_DIA` | 10 | Horas de impresión que caben en un día |
 | `FACTOR_TIEMPO` | 1 | 1.1 si tu máquina tarda un 10 % más |
+| `LAMINADO` | local | [Quién lamina](#elegir-quién-lamina): `local` o `servidor` |
 
 ### Vercel Global Config
 
-Sirve para cambiar los precios sin volver a desplegar. Global Config es el nombre actual de Edge Config.
+Sirve para cambiar los precios y el laminado sin volver a desplegar. Global Config es el nombre actual de Edge Config.
 
 1. Crea un almacén de Global Config en Vercel y conéctalo a este proyecto. Vercel añade la variable `GLOBAL_CONFIG` (también vale `EDGE_CONFIG`).
 2. Crea en él la clave `precios`. Pon solo lo que quieras cambiar:
@@ -61,6 +105,7 @@ Sirve para cambiar los precios sin volver a desplegar. Global Config es el nombr
 ```json
 {
   "precios": {
+    "laminado": "local",
     "materiales": {
       "PLA": { "precioKg": 38 },
       "PETG": { "precioKg": 44 }
@@ -143,5 +188,6 @@ En los mensajes de un pedido caben 10 archivos de 5 MB. Se suben en trozos de ha
 | Pago con Stripe | `src/lib/orders/payments.ts` |
 | Páginas de pedidos y administración | `src/components/orders/` y `src/components/admin/` |
 | Lectura de archivos 3D y colocación de las piezas | `src/lib/mesh/` |
-| Laminado | `src/lib/slicer/` |
+| Laminado en el navegador | `src/lib/slicer/` |
+| Laminado con Bambu Studio | `src/lib/bambu/` y `laminador/` |
 | Calculadora | `src/components/quote/` |

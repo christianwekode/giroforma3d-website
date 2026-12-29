@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Article } from "@/components/site/article";
+import { loadConfig } from "@/lib/pricing/load";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Privacidad", robots: { index: false } };
 
 // Texto provisional: faltan los datos del titular y la revisión de un profesional.
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  // Depende de quién lamine, y eso se puede cambiar sin volver a desplegar.
+  await connection();
+  const { laminado } = await loadConfig();
   return (
     <Article title="Privacidad">
       <h2 className="type-h3">Quién trata tus datos</h2>
@@ -13,7 +18,10 @@ export default function PrivacyPage() {
       <h2 className="type-h3">Qué datos recogemos</h2>
       <p>
         Los que escribes en los formularios (nombre, correo, teléfono si lo dejas, y tu mensaje) y el archivo 3D que
-        adjuntas. Mientras calculas el precio, el archivo no sale de tu navegador: solo se envía si mandas la solicitud.
+        adjuntas.{" "}
+        {laminado === "servidor"
+          ? "Al calcular el precio, el archivo se envía a nuestro servidor, que lo borra al terminar y guarda solo el resultado. El archivo se queda con nosotros únicamente si mandas la solicitud."
+          : "Mientras calculas el precio, el archivo no sale de tu navegador: solo se envía si mandas la solicitud."}
       </p>
       <p>
         Si haces un pedido, guardamos también los mensajes y archivos que nos mandas en él, la dirección de envío y los

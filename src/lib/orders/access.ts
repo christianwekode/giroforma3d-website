@@ -19,7 +19,7 @@ export const WRONG_ACCESS =
 export const WRONG_ADMIN = "El correo o la contraseña no son correctos.";
 const BLOCKED = `Has probado demasiadas veces. Vuelve a intentarlo dentro de ${BLOCK_MINUTES} minutos.`;
 
-export function clientIp(request: Request): string {
+export function clientIp(request: { headers: Pick<Headers, "get"> }): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0].trim();
   return forwarded || request.headers.get("x-real-ip") || "local";
 }

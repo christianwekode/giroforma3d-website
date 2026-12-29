@@ -46,7 +46,7 @@ export function sliceMesh(
   mesh: Mesh,
   planes: Float64Array,
   layerHeight: number,
-  lineWidth: number,
+  nozzle: number,
 ): { outlines: Paths[]; overhangs: OverhangLengths[] } {
   const { x, y, z, faces } = mesh;
   const vertexCount = x.length;
@@ -82,7 +82,7 @@ export function sliceMesh(
     if (corners[0] === corners[1] || corners[1] === corners[2] || corners[0] === corners[2]) continue;
     const bottom = Math.min(z[corners[0]], z[corners[1]], z[corners[2]]);
     const top = Math.max(z[corners[0]], z[corners[1]], z[corners[2]]);
-    const slope = overhangClass(mesh, corners, layerHeight, lineWidth);
+    const slope = overhangClass(mesh, corners, layerHeight, nozzle);
     for (let p = firstPlaneAbove(bottom); p < planes.length && planes[p] <= top; p++) {
       const plane = planes[p];
       let enter = -1;
@@ -113,7 +113,7 @@ export function sliceMesh(
 }
 
 /** Cuánto sobresale cada capa de la anterior en esta cara: -1 si casi nada, o 0, 1 y 2 de menos a más. */
-function overhangClass(mesh: Mesh, [a, b, c]: number[], layerHeight: number, lineWidth: number): number {
+function overhangClass(mesh: Mesh, [a, b, c]: number[], layerHeight: number, nozzle: number): number {
   const { x, y, z } = mesh;
   const ux = x[b] - x[a];
   const uy = y[b] - y[a];
@@ -124,7 +124,7 @@ function overhangClass(mesh: Mesh, [a, b, c]: number[], layerHeight: number, lin
   const down = -(ux * vy - uy * vx);
   if (down <= 0) return -1;
   const sideways = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz);
-  const inTheAir = (layerHeight * down) / sideways / lineWidth;
+  const inTheAir = (layerHeight * down) / sideways / nozzle;
   if (inTheAir < 0.25) return -1;
   return inTheAir < 0.5 ? 0 : inTheAir < 0.75 ? 1 : 2;
 }

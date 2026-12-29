@@ -1,5 +1,5 @@
 import type { PrintOptions } from "../options";
-import type { SliceEstimate } from "../slicer/types";
+import type { Estimate } from "../orders/types";
 import type { Pricing } from "./config";
 
 export interface Quote {
@@ -20,13 +20,21 @@ export interface Quote {
 
 const cents = (euros: number) => Math.round(euros * 100) / 100;
 
+type Unit = Pick<Estimate, "grams" | "seconds" | "preparation">;
+
+/** Lo que tardan `quantity` unidades. La preparación de la impresora se cuenta una vez por tanda. */
+export function printSeconds({ seconds, preparation }: Omit<Unit, "grams">, quantity: number): number {
+  const starts = preparation ? preparation.seconds * Math.ceil(quantity / preparation.perBed) : 0;
+  return seconds * quantity + starts;
+}
+
 export function calculateQuote(
-  unit: Pick<SliceEstimate, "grams" | "seconds">,
+  unit: Unit,
   options: Pick<PrintOptions, "material" | "quantity">,
   pricing: Pricing,
 ): Quote {
   const grams = unit.grams * options.quantity;
-  const seconds = unit.seconds * options.quantity;
+  const seconds = printSeconds(unit, options.quantity);
   const hours = seconds / 3600;
   const material = cents(grams * pricing.materials[options.material].perGram);
   const printing = cents(hours * pricing.perHour);

@@ -1,32 +1,41 @@
-import { area, hatch, SCALE, type Paths } from "./geometry";
-import { lineSpacing, perimeter, type Layer } from "./layers";
+import { area, countPieces, hatch, lineSpacing, SCALE, type Paths } from "./geometry";
+import { perimeter, type Layer } from "./layers";
 import { lineSeconds, loopMotion } from "./motion";
 import type { MaterialProfile, PrinterProfile, PrintProfile, SliceEstimate } from "./types";
 
-const SOLID_FROM = 0.95;
+/** Longitud habitual de las líneas en las franjas estrechas y en los zigzags, en mm. */
 const GAP_LINE = 30;
-const SUPPORT_LINE = 12;
-/** Salto típico, sin retraer, entre dos paredes vecinas o dos zonas de relleno. */
+const ZIGZAG_LINE = 2.5;
+/** Las ramas de los soportes son círculos pequeños: frenan como si fueran tramos de estos mm. */
+const BRANCH_LINE = 3;
+/** Segundos para saltar de una rama a otra, con la retracción. */
+const BRANCH_TRAVEL_SECONDS = 0.235;
+/** Segundos para ir y volver de cada retal macizo junto a una pared inclinada. */
+const PATCH_TRAVEL_SECONDS = 0.22;
+/** Una capa que frena para enfriarse acaba tardando algo más del mínimo, por las aceleraciones. */
+const COOLING = 1.1;
+/** Salto típico, sin retraer, entre dos paredes vecinas o dos zonas macizas. */
 const SHORT_TRAVEL = 2;
+/** Los saltos dentro del relleno recorren esta parte del tamaño de la zona. */
+const INFILL_TRAVEL = 0.4;
+/** Tramos en los que se corta el giroide de cada zona. */
+const GYROID_TRAVELS = 3;
 const CENTIMETERS = 1000;
 /**
  * Velocidad media real del relleno giroide, en mm/s, según la densidad: son ondas, y cuanto
  * más cerradas, más frena en cada curva. Medida en el G-code de Bambu Studio.
  */
 const GYROID_SPEEDS = [
-  [0.05, 120],
-  [0.1, 97],
-  [0.15, 76],
-  [0.2, 58],
-  [0.25, 58],
-  [0.3, 53],
-  [0.4, 50],
-  [0.5, 46],
-  [0.55, 40],
-  [0.6, 35.5],
-  [0.65, 34],
-  [0.8, 31],
-  [0.95, 30],
+  [0.05, 88],
+  [0.1, 63],
+  [0.15, 55],
+  [0.2, 47],
+  [0.25, 43],
+  [0.35, 38.5],
+  [0.5, 35],
+  [0.65, 32],
+  [0.8, 30],
+  [0.95, 28],
 ];
 
 interface Segment {
@@ -60,9 +69,9 @@ export function estimate(
     let layerSeconds = 0;
     let travelSeconds = 0;
 
-    const travel = (distance: number) => {
+    const travel = (distance: number, retract = distance > SHORT_TRAVEL) => {
       travelSeconds += lineSeconds(distance, printer.travelSpeed, printer.travelAcceleration, printer.jerk);
-      if (distance > 2) travelSeconds += printer.retractionSeconds;
+      if (retract) travelSeconds += printer.retractionSeconds;
     };
 
     let lastX = 0;
@@ -101,7 +110,7 @@ export function estimate(
       });
     }
 
-    const fill = (paths: Paths, step: number, angle: number, speed: number, link = 0) => {
+    const fill = (paths: Paths, step: number, angle: number, speed: number, link = 0, hop = SHORT_TRAVEL) => {
       let row = NaN;
       let above: Segment[] = [];
       let current: Segment[] = [];
@@ -111,28 +120,34 @@ export function estimate(
           current = [];
           row = nextRow;
         }
-        // Si toca una línea de la fila anterior, se une a ella sin dejar de extruir.
-        const neighbour = above.find((line) => !line.linked && line.from <= to && line.to >= from);
+        // Si tiene al lado una línea de la fila anterior, se une a ella sin dejar de extruir.
+        const neighbour = above.find((line) => !line.linked && line.from <= to + step && line.to >= from - step);
         if (neighbour) {
           neighbour.linked = true;
           const gap = Math.min(Math.abs(neighbour.from - from), Math.abs(neighbour.to - to));
           layerSeconds += lineSeconds(Math.hypot(step, gap), speed, acceleration, printer.jerk);
           volume += link * spacing * h;
         } else {
-          travel(SHORT_TRAVEL);
+          travel(hop, false);
         }
         layerSeconds += lineSeconds(to - from, speed, acceleration, printer.jerk);
         volume += (to - from) * spacing * h;
         current.push({ from, to, linked: false });
       });
     };
+    // Al relleno se entra desde la pared, retrayendo; dentro se salta de un tramo a otro sin retraer.
+    const regions = countPieces(layer.sparse);
+    const hop = regions && INFILL_TRAVEL * Math.sqrt(area(layer.sparse) / regions);
+    if (density > 0) travelSeconds += regions * printer.retractionSeconds;
+    travelSeconds += layer.patches * PATCH_TRAVEL_SECONDS;
+
     const diagonal = index % 2 ? Math.PI / 4 : (3 * Math.PI) / 4;
     const solidSpeed = limit(print.speeds.solidInfill, spacing, printer.firstLayerInfillSpeed);
     fill(layer.solid, spacing, diagonal, solidSpeed);
-    if (layer.bridgeArea > 0 && density < SOLID_FROM) {
+    if (layer.bridgeArea > 0 && density < 1) {
       layerSeconds += (layer.bridgeArea / spacing) * Math.max(0, 1 / printer.bridgeSpeed - 1 / solidSpeed);
     }
-    if (density >= SOLID_FROM) {
+    if (density === 1) {
       fill(layer.sparse, spacing, diagonal, solidSpeed);
     } else if (density > 0 && print.infillPattern === "gyroid") {
       // Las ondas se juntan un poco al apretarse, y sus extremos se unen siguiendo la pared.
@@ -140,28 +155,32 @@ export function estimate(
       const length = waves + 0.25 * perimeter(layer.sparse);
       layerSeconds += length / Math.min(gyroidSpeed(density), solidSpeed);
       volume += length * spacing * h;
-      for (let i = 0; i < layer.sparse.length; i++) travel(SHORT_TRAVEL);
+      for (let i = 0; i < regions * GYROID_TRAVELS; i++) travel(hop, false);
     } else if (density > 0) {
       const speed = limit(print.speeds.sparseInfill, spacing, printer.firstLayerInfillSpeed);
       const step = (2 * spacing) / density;
-      fill(layer.sparse, step, Math.PI / 4, speed, step / 2);
-      fill(layer.sparse, step, (3 * Math.PI) / 4, speed, step / 2);
+      fill(layer.sparse, step, Math.PI / 4, speed, step / 2, hop);
+      fill(layer.sparse, step, (3 * Math.PI) / 4, speed, step / 2, hop);
     }
 
-    if (layer.gapArea > 0) {
-      const length = layer.gapArea / spacing;
-      layerSeconds += (length / GAP_LINE) * lineSeconds(GAP_LINE, solidSpeed, acceleration, printer.jerk);
-      volume += layer.gapArea * h;
+    for (const [narrow, line] of [
+      [layer.gapArea, GAP_LINE],
+      [layer.zigzagArea, ZIGZAG_LINE],
+    ]) {
+      const length = narrow / spacing;
+      layerSeconds += (length / line) * lineSeconds(line, solidSpeed, acceleration, printer.jerk);
+      volume += narrow * h;
     }
-    if (layer.supportArea > 0) {
-      const length = (layer.supportArea * printer.supports.density) / spacing;
-      const speed = limit(printer.supports.speed, spacing, printer.firstLayerSpeed);
-      layerSeconds += (length / SUPPORT_LINE) * lineSeconds(SUPPORT_LINE, speed, acceleration, printer.jerk);
-      supportVolume += length * spacing * h;
-      travel(10);
+    if (layer.support?.rings) {
+      const { area: support, rings } = layer.support;
+      const speed = limit(printer.supports.speed, outerSpacing, printer.firstLayerSpeed);
+      const length = support / outerSpacing;
+      layerSeconds += (length / BRANCH_LINE) * lineSeconds(BRANCH_LINE, speed, acceleration, printer.jerk);
+      supportVolume += support * h;
+      travelSeconds += rings * BRANCH_TRAVEL_SECONDS;
     }
 
-    seconds += Math.max(layerSeconds + travelSeconds, material.minLayerSeconds);
+    seconds += Math.max(layerSeconds + travelSeconds, material.minLayerSeconds * COOLING);
   });
 
   const toGrams = (material.density * material.flowRatio) / CENTIMETERS;

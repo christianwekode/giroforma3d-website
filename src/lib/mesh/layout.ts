@@ -38,6 +38,13 @@ export function layOut(pieces: Triangles[], buildVolume: Size): Layout {
   };
 }
 
+/** Cuántas veces cabe esta tanda en la base, colocando las copias en filas. */
+export function copiesPerBed(bed: Triangles, buildVolume: Size): number {
+  const { size } = boundsOf(bed);
+  const along = (axis: 0 | 1) => Math.floor((buildVolume[axis] + GAP) / (size[axis] + GAP));
+  return Math.max(1, along(0) * along(1));
+}
+
 const bulk = ({ size }: Bounds) => size[0] * size[1] * size[2];
 
 function place(pieces: Triangles[], boxes: Bounds[], buildVolume: Size): Triangles[] {

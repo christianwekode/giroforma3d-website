@@ -1,12 +1,23 @@
 /**
- * Tablas de los pedidos. Se crean solas la primera vez que se usa la base de datos. Si ya existen no
- * se tocan: para cambiarlas hay que modificar también las que estén en marcha.
+ * Tablas de los pedidos y de los laminados. Se crean solas la primera vez que se usa la base de datos. Si
+ * ya existen no se tocan: para cambiarlas hay que modificar también las que estén en marcha.
  * Los importes van en céntimos. Con la seguridad por filas activada y sin reglas, solo entra el dueño
  * de las tablas: si algún día están en Supabase, no quedan abiertas a su API pública.
  */
 export const SCHEMA = `
 do $do$ begin
   perform pg_advisory_xact_lock(733042);
+
+  -- Resultados de Bambu Studio, para no repetir el mismo cálculo.
+  if to_regclass('slices') is null then
+    create table slices (
+      key text primary key,
+      estimate jsonb not null,
+      created_at timestamptz not null default now()
+    );
+    alter table slices enable row level security;
+  end if;
+
   if to_regclass('orders') is not null then
     return;
   end if;

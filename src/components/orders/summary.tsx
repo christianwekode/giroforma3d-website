@@ -5,6 +5,7 @@ import { FINISHES, colorOf, describeQuantity } from "@/lib/options";
 import type { Address } from "@/lib/orders/schema";
 import { statusText, type PaymentStep } from "@/lib/orders/texts";
 import type { OrderView } from "@/lib/orders/types";
+import { printSeconds } from "@/lib/pricing/quote";
 import { QUOTE_PATH } from "@/lib/site";
 import type { DialogName } from "./dialogs";
 import { Line, PriceLines, Total } from "./prices";
@@ -212,7 +213,7 @@ function Piece({ order }: { order: OrderView }) {
         {estimate && (
           <>
             <Line label="Peso">{formatGrams(estimate.grams * options.quantity)}</Line>
-            <Line label="Impresión">{formatDuration(estimate.seconds * options.quantity)}</Line>
+            <Line label="Impresión">{formatDuration(printSeconds(estimate, options.quantity))}</Line>
           </>
         )}
       </dl>

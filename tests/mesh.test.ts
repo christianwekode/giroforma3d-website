@@ -80,6 +80,17 @@ describe("lectura de archivos", () => {
     expect(triangles.length).toBe(12 * 9);
   });
 
+  it("no cuenta los bloques de un 3MF que solo marcan una zona con otros ajustes", () => {
+    const modifier = mesh.replace(/x="[^"]*"/g, 'x="500"');
+    const [triangles] = parse3mf(
+      threemf({
+        "3D/3dmodel.model": `<model unit="millimeter"><resources><object id="3" type="model"><components><component objectid="1"/><component objectid="2"/></components></object><object id="1" type="model">${mesh}</object><object id="2" type="other">${modifier}</object></resources><build><item objectid="3"/></build></model>`,
+      }),
+    );
+    expect(triangles.length).toBe(12 * 9);
+    expect(boundsOf(triangles).size).toEqual([10, 20, 30]);
+  });
+
   it("rechaza archivos rotos o sin volumen", async () => {
     await expect(readPieces("roto.stl", bytes("esto no es un modelo"))).rejects.toThrow();
     await expect(readPieces("roto.3mf", bytes("esto no es un zip"))).rejects.toThrow();
