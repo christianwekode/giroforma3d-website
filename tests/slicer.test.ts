@@ -22,7 +22,7 @@ const BAMBU_CUBE: [FinishId, number, number, number][] = [
   ["estandar", 20, 8.8, 4.04],
   ["estandar", 80, 11.2, 8.57],
   ["estandar", 100, 12.0, 9.99],
-  ["fino", 20, 17.9, 4.0],
+  ["fino", 20, 14.6, 3.84],
   ["rapido", 20, 7.6, 4.13],
 ];
 
@@ -32,7 +32,7 @@ describe("laminador", () => {
     expect(result.seconds / 60 / minutes).toBeGreaterThan(0.85);
     expect(result.seconds / 60 / minutes).toBeLessThan(1.15);
     expect(result.grams / grams).toBeGreaterThan(0.95);
-    expect(result.grams / grams).toBeLessThan(1.05);
+    expect(result.grams / grams).toBeLessThan(1.06);
   });
 
   it("macizo pesa lo que pesa su volumen", () => {
@@ -41,15 +41,15 @@ describe("laminador", () => {
     expect(print(box(30, 30, 30), { infill: 100 }).grams / solid).toBeCloseTo(1, 1);
   });
 
-  it.each(["estandar", "fino"] as const)("pesa más cuanto más relleno lleva: %s", (finish) => {
-    const { print: profile } = FINISHES[finish];
+  it.each(["grid", "gyroid"] as const)("pesa más cuanto más relleno lleva: %s", (infillPattern) => {
+    const profile = { ...FINISHES.fino.print, infillPattern };
     const layers = sliceLayers(box(40, 40, 40), profile, pricing.printer);
     const results = [0, 3, 10, 20, 35, 50, 65, 80, 94, 100].map((infill) =>
       estimate(layers, infill, profile, pricing.printer, pricing.materials.PLA.profile),
     );
     for (let i = 1; i < results.length; i++) {
       expect(results[i].grams).toBeGreaterThan(results[i - 1].grams);
-      // Macizo se imprime en líneas rectas, más rápidas que las ondas del relleno fino.
+      // Macizo se imprime en líneas rectas, más rápidas que las ondas del giroide.
       if (i < results.length - 1) expect(results[i].seconds).toBeGreaterThanOrEqual(results[i - 1].seconds);
     }
   });

@@ -1,4 +1,4 @@
-import type { FinishId, MaterialId } from "../options";
+import { FINISHES, type FinishId, type MaterialId } from "../options";
 import type { Triangles } from "../slicer/types";
 import profiles from "./profiles.json";
 
@@ -35,8 +35,8 @@ export function jobSettings({ material, finish, infill }: SliceOptions, supports
     process: {
       ...profiles.process[finish],
       sparse_infill_density: `${infill}%`,
-      // Bambu Studio no admite rejilla ni giroide al 100 %. Al elegirlo en el programa cambia a este.
-      ...(infill === 100 && { sparse_infill_pattern: "zig-zag" }),
+      // Bambu Studio no admite rejilla ni giroide al 100 %. Al elegirlo en el programa cambia a zig-zag.
+      sparse_infill_pattern: infill === 100 ? "zig-zag" : FINISHES[finish].print.infillPattern,
       enable_support: supports ? "1" : "0",
     },
   };

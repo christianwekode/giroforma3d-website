@@ -40,7 +40,7 @@ Se elige con la variable de entorno `LAMINADO`:
 | | `local` (por defecto) | `servidor` |
 | --- | --- | --- |
 | Quién lamina | El navegador del visitante, con un laminador propio | Bambu Studio 2.09.02.65, sin modificar, en Vercel Sandbox |
-| Resultado | Aproximado. En 239 comparaciones con Bambu Studio 2.09 se desvía de media un 4 % en tiempo de impresión y un 2 % en peso; en la peor, un 16 % y un 7 % | El de Bambu Studio |
+| Resultado | Aproximado. En 235 comparaciones con Bambu Studio 2.09 se desvía de media un 4 % en tiempo de impresión y un 2 % en peso; en la peor, un 16 % y un 8 % | El de Bambu Studio |
 | Preparación de la máquina | No la cuenta: son unos 7 minutos por tanda | La cuenta, una vez por tanda |
 | Espera | Al momento; entre 10 y 20 segundos en figuras muy detalladas | Unos segundos. Repetir un cálculo es inmediato |
 | El archivo | No sale del navegador hasta que se envía la solicitud | Se sube para calcular el precio y no se guarda. La página de privacidad lo dice |

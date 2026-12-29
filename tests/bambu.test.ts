@@ -53,7 +53,7 @@ describe("trabajo para Bambu Studio", () => {
     expect(jobSettings({ material: "PETG", finish: "fino", infill: 35 }, true)).toMatchObject({
       machine: { name: "Bambu Lab P2S 0.4 nozzle" },
       filament: { name: "Bambu PETG Basic @BBL P2S 0.4 nozzle" },
-      process: { layer_height: "0.12", sparse_infill_density: "35%", sparse_infill_pattern: "gyroid", enable_support: "1" },
+      process: { layer_height: "0.12", sparse_infill_density: "35%", sparse_infill_pattern: "grid", enable_support: "1" },
     });
     expect(jobSettings({ ...options, infill: 100 }, false).process).toMatchObject({
       layer_height: "0.2",

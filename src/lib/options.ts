@@ -53,7 +53,10 @@ export const colorOf = (id: ColorId) => COLORS.find((color) => color.id === id)!
 export const FINISH_IDS = ["rapido", "estandar", "fino"] as const;
 export type FinishId = (typeof FINISH_IDS)[number];
 
-/** Perfiles de Bambu Studio para la P2S con boquilla de 0,4 mm: 0,24 y 0,20 Standard y 0,12 High Quality. */
+/**
+ * Perfiles de Bambu Studio para la P2S con boquilla de 0,4 mm: 0,24 y 0,20 Standard y 0,12 High Quality.
+ * El de 0,12 trae relleno giroide, pero se imprime con rejilla: con mucho relleno tarda hasta tres veces menos.
+ */
 export const FINISHES: Record<FinishId, { name: string; print: PrintProfile }> = {
   rapido: {
     name: "Rápido",
@@ -89,7 +92,7 @@ export const FINISHES: Record<FinishId, { name: string; print: PrintProfile }> =
       bottomLayers: 5,
       acceleration: 4000,
       outerWallAcceleration: 2000,
-      infillPattern: "gyroid",
+      infillPattern: "grid",
       supportAngle: 20,
       speeds: { outerWall: 60, innerWall: 150, sparseInfill: 180, solidInfill: 180 },
     },
